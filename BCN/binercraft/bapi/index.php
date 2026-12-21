@@ -152,8 +152,14 @@ function current_auth(bool $required = true): ?array {
     return $payload;
 }
 function require_admin(): array {
+    global $db;
     $auth = current_auth(true);
-    if (($auth['role'] ?? '') !== 'admin') fail('Admin access required', 403);
+    $userIndex = find_record('users', (string)($auth['sub'] ?? ''));
+    // Never trust a stale role claim in a JWT after an administrator is demoted.
+    if ($userIndex === null || ($db['users'][$userIndex]['role'] ?? '') !== 'admin') {
+        fail('Admin access required', 403);
+    }
+    $auth['role'] = 'admin';
     return $auth;
 }
 function find_record(string $table, string $id): ?int {
