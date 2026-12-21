@@ -180,7 +180,6 @@ if ($storageDriver === 'mariadb') {
         error_log('[BinerCraft API] ' . $diagnostic . ' SQLSTATE=' . $sqlState . ' driverCode=' . $driverCode . ' message=' . $e->getMessage());
         fail('MariaDB connection or storage initialization failed. Check the hosting error log; the diagnostic field identifies the failure class.', 503, ['diagnostic' => $diagnostic]);
     }
-}
 } elseif ($storageDriver === 'json') {
     $lock = fopen($dataFile . '.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX)) fail('Storage is unavailable', 500);
