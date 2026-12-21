@@ -38,3 +38,6 @@ coverage/
 # GitHub Actions deploy package
 /artifacts/
 /BinerCraft-public_html.zip
+
+# Host-only BinerCraft backend secrets
+BCN/binercraft/bapi/config.local.php
