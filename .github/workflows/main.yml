@@ -1,0 +1,110 @@
+name: BinerCraft Build
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: binercraft-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build website and prepare public_html
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: json, openssl
+          coverage: none
+
+      - name: Validate PHP files
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l BCN/binercraft/bapi/config.php
+          php -l BCN/binercraft/bapi/index.php
+
+      - name: Install frontend dependencies
+        working-directory: BCN/binercraft/binercraft-frontend
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend
+        working-directory: BCN/binercraft/binercraft-frontend
+        env:
+          VITE_API_BASE_URL: /bapi
+        run: npm run build
+
+      - name: Verify build output
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s BCN/binercraft/binercraft-frontend/dist/index.html
+          test -s BCN/binercraft/bapi/index.php
+          test -s BCN/binercraft/bapi/config.php
+          test -s BCN/binercraft/binercraft-frontend/public/.htaccess
+
+      - name: Assemble deployment package
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          FRONTEND="$GITHUB_WORKSPACE/BCN/binercraft/binercraft-frontend"
+          API="$GITHUB_WORKSPACE/BCN/binercraft/bapi"
+          GUIDE="$GITHUB_WORKSPACE/BCN/binercraft/DEPLOYMENT_FA.md"
+          ARTIFACTS="$GITHUB_WORKSPACE/artifacts"
+          STAGE="$RUNNER_TEMP/BinerCraft-public_html"
+
+          rm -rf "$ARTIFACTS" "$STAGE"
+          mkdir -p "$ARTIFACTS/dist" "$STAGE"
+
+          # Keep the build output and PHP API as sibling folders in the artifact.
+          cp -a "$FRONTEND/dist/." "$ARTIFACTS/dist/"
+          cp -a "$API" "$ARTIFACTS/bapi"
+
+          # Also prepare a ready-to-upload package:
+          # the CONTENTS of dist go into public_html root, with bapi beside them.
+          cp -a "$FRONTEND/dist/." "$STAGE/"
+          cp "$FRONTEND/public/.htaccess" "$STAGE/.htaccess"
+          cp -a "$API" "$STAGE/bapi"
+
+          if [ -f "$GUIDE" ]; then
+            cp "$GUIDE" "$STAGE/DEPLOYMENT_FA.txt"
+          fi
+
+          (
+            cd "$STAGE"
+            zip -qr "$ARTIFACTS/BinerCraft-public_html.zip" .
+          )
+
+          # Fail the workflow if the ZIP does not contain the expected root files.
+          unzip -Z1 "$ARTIFACTS/BinerCraft-public_html.zip" | grep -qx 'index.html'
+          unzip -Z1 "$ARTIFACTS/BinerCraft-public_html.zip" | grep -qx 'bapi/index.php'
+          unzip -Z1 "$ARTIFACTS/BinerCraft-public_html.zip" | grep -qx 'bapi/config.php'
+
+      - name: Upload deployment artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BinerCraft-public_html
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 14
