@@ -170,7 +170,7 @@ function save_db(): void {
     if ($encoded === false) throw new RuntimeException('Could not encode database');
 
     if ($storageDriver === 'mariadb') {
-        if (!$pdo instanceof PDO) throw new RuntimeException('MariaDB connection is unavailable');
+        if (!($pdo instanceof PDO)) throw new RuntimeException('MariaDB connection is unavailable');
         if (!$pdo->inTransaction()) $pdo->beginTransaction();
         $statement = $pdo->prepare("UPDATE {$dbTableSql} SET payload = :payload WHERE id = 1");
         $statement->execute([':payload' => $encoded]);
