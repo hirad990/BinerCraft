@@ -110,6 +110,10 @@ if ($storageDriver === 'mariadb') {
         fail('Invalid MariaDB table name.', 503, ['diagnostic' => 'DB_TABLE_NAME_INVALID']);
     }
     $dbTableSql = $tableName;
+    // Keep row-level write locks only for requests that may change persisted state.
+    // Dashboard GET requests are often concurrent and must not serialize behind FOR UPDATE.
+    $requestMethod = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    $needsWriteTransaction = in_array($requestMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
 
     try {
         $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';charset=utf8mb4';
@@ -127,7 +131,8 @@ if ($storageDriver === 'mariadb') {
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-        // The first insert is the one-time migration point from the existing JSON file.
+        // Seed the single state row transactionally, then release read requests immediately.
+        // Write requests retain the transaction and FOR UPDATE lock until save_db() commits.
         $pdo->beginTransaction();
         $seedStatement = $pdo->prepare("INSERT IGNORE INTO {$dbTableSql} (id, payload) VALUES (1, '{}')");
         $seedStatement->execute();
@@ -146,8 +151,16 @@ if ($storageDriver === 'mariadb') {
             if ($seedJson === false) throw new RuntimeException('Could not encode initial MariaDB state');
             $writeSeed = $pdo->prepare("UPDATE {$dbTableSql} SET payload = :payload WHERE id = 1");
             $writeSeed->execute([':payload' => $seedJson]);
+
+            if (!$needsWriteTransaction) $pdo->commit();
         } else {
-            $readState = $pdo->query("SELECT payload FROM {$dbTableSql} WHERE id = 1 FOR UPDATE");
+            if ($needsWriteTransaction) {
+                $readState = $pdo->query("SELECT payload FROM {$dbTableSql} WHERE id = 1 FOR UPDATE");
+            } else {
+                // Read-only endpoints use a plain SELECT so simultaneous dashboard loads do not block each other.
+                $pdo->commit();
+                $readState = $pdo->query("SELECT payload FROM {$dbTableSql} WHERE id = 1");
+            }
             $storedPayload = $readState->fetchColumn();
             if (!is_string($storedPayload)) throw new RuntimeException('MariaDB state row is missing');
             $decodedState = json_decode($storedPayload, true);
@@ -165,7 +178,9 @@ if ($storageDriver === 'mariadb') {
         }
 
         $diagnostic = 'DB_INITIALIZATION_FAILED';
-        if ($driverCode === 1045) {
+        if (in_array($driverCode, [1205, 1213], true)) {
+            $diagnostic = 'DB_LOCK_TIMEOUT';
+        } elseif ($driverCode === 1045) {
             $diagnostic = 'DB_AUTH_FAILED';
         } elseif (in_array($driverCode, [1044, 1142, 1143], true)) {
             $diagnostic = 'DB_PERMISSION_DENIED';
