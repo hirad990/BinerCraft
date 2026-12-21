@@ -113,7 +113,12 @@ if ($storageDriver === 'mariadb') {
     // Keep row-level write locks only for requests that may change persisted state.
     // Dashboard GET requests are often concurrent and must not serialize behind FOR UPDATE.
     $requestMethod = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
-    $needsWriteTransaction = in_array($requestMethod, ['POST', 'PUT', 'PATCH', 'DELETE'], true);
+    $requestPath = (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?: '/');
+    $readOnlyPost = preg_match('~/(?:api/users/login|api/auth/admin/login|api/discounts/apply)/?$~', $requestPath) === 1;
+    $isPaymentCallback = str_ends_with($requestPath, '/api/payments/zarinpal/callback');
+    $needsWriteTransaction = in_array($requestMethod, ['PUT', 'PATCH', 'DELETE'], true)
+        || ($requestMethod === 'POST' && !$readOnlyPost)
+        || ($requestMethod === 'GET' && $isPaymentCallback);
 
     try {
         $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';charset=utf8mb4';
