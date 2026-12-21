@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+define('BINERCRAFT_API_BOOTSTRAPPED', true);
+
 $config = require __DIR__ . '/config.php';
 date_default_timezone_set((string)($config['timezone'] ?? 'UTC'));
 ini_set('display_errors', '0');
@@ -241,6 +243,8 @@ $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 $path = api_path();
 $b = body();
 $auth = null;
+
+require_once __DIR__ . '/extensions.php';
 
 if ($method === 'GET' && in_array($path, ['/', '/health', '/api/health'], true)) {
     respond(['status' => 'ok', 'service' => 'BinerCraft PHP API', 'database' => 'json', 'apiPrefix' => (string)$config['base_path'], 'timestamp' => now_iso()]);
