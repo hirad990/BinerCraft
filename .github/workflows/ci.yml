@@ -1,79 +1,88 @@
-name: BinerCraft Build and Deploy Package
+name: BinerCraft Frontend CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: binercraft-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  frontend:
+    name: Build and verify frontend
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: BCN/binercraft/binercraft-frontend
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2'
-          extensions: json, openssl
-          coverage: none
-
-      - name: Validate PHP API
-        run: php -l BCN/binercraft/bapi/index.php
-
       - name: Install frontend dependencies
-        working-directory: BCN/binercraft/binercraft-frontend
         run: npm install --no-audit --no-fund
 
+      # The frontend currently has no ESLint configuration file.
+      # Vite's production build validates JSX syntax and resolves imports.
       - name: Build frontend
-        working-directory: BCN/binercraft/binercraft-frontend
         env:
           VITE_API_BASE_URL: /bapi
         run: npm run build
 
-      - name: Assemble public_html package
+      - name: Verify frontend build
         shell: bash
         run: |
           set -euo pipefail
-          FRONTEND="$GITHUB_WORKSPACE/BCN/binercraft/binercraft-frontend"
-          API="$GITHUB_WORKSPACE/BCN/binercraft/bapi"
-          STAGE="$RUNNER_TEMP/BinerCraft-public_html"
-          ARTIFACTS="$GITHUB_WORKSPACE/artifacts"
-          rm -rf "$STAGE" "$ARTIFACTS"
-          mkdir -p "$STAGE" "$ARTIFACTS"
+          test -s dist/index.html
+          test -d dist/assets
+          test -f dist/.htaccess
+          if grep -R -nE 'localhost:|127\.0\.0\.1:' dist; then
+            echo "Unexpected local development API URL found in build output."
+            exit 1
+          fi
+          echo "Frontend build verified. The PHP backend remains hosted separately at /bapi."
 
-          # The public_html root receives the contents of dist, with bapi beside them.
-          cp -a "$FRONTEND/dist/." "$STAGE/"
-          rm -rf "$STAGE/bapi"
-          cp -a "$API" "$STAGE/bapi"
-          cp "$FRONTEND/public/.htaccess" "$STAGE/.htaccess"
-          cp "$GITHUB_WORKSPACE/BCN/binercraft/DEPLOYMENT_FA.md" "$STAGE/DEPLOYMENT_FA.txt"
+      - name: Prepare frontend-only package
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          FRONTEND="BCN/binercraft/binercraft-frontend"
+          rm -rf artifacts
+          mkdir -p artifacts
 
-          # Keep an unpacked artifact with exactly two sibling directories: dist/ and bapi/.
-          mkdir -p "$ARTIFACTS/dist"
-          cp -a "$FRONTEND/dist/." "$ARTIFACTS/dist/"
-          cp "$FRONTEND/public/.htaccess" "$ARTIFACTS/dist/.htaccess"
-          cp -a "$API" "$ARTIFACTS/bapi"
+          # Package only the frontend build output; never include or modify bapi/.
           (
-            cd "$STAGE"
-            zip -qr "$ARTIFACTS/BinerCraft-public_html.zip" .
+            cd "$FRONTEND/dist"
+            zip -qr "$GITHUB_WORKSPACE/artifacts/BinerCraft-frontend-only.zip" .
           )
 
-      - name: Upload deployment artifacts
+          unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qx 'index.html'
+          unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qx '.htaccess'
+          if unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qE '(^|/)bapi/'; then
+            echo "Unexpected backend files found in frontend package."
+            exit 1
+          fi
+
+      - name: Upload frontend artifact
         uses: actions/upload-artifact@v4
         with:
-          name: BinerCraft-public_html
-          path: artifacts/
+          name: BinerCraft-frontend-dist
+          path: artifacts/BinerCraft-frontend-only.zip
           if-no-files-found: error
           retention-days: 14
