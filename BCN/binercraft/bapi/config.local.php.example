@@ -1,0 +1,22 @@
+<?php
+/**
+ * Copy this file to config.local.php on the hosting server.
+ * Fill in real values there; never commit config.local.php.
+ */
+return [
+    'db_driver' => 'mariadb',
+    'db_host' => 'localhost',
+    'db_port' => 3306,
+    'db_name' => 'CPANEL_DATABASE_NAME',
+    'db_user' => 'CPANEL_DATABASE_USER',
+    'db_pass' => 'REPLACE_WITH_ROTATED_DATABASE_PASSWORD',
+    'db_table' => 'binercraft_state',
+
+    'admin_username' => 'hirad990',
+    'admin_password' => 'SET_A_NEW_STRONG_ADMIN_PASSWORD',
+
+    'zarinpal' => [
+        'sandbox' => true,
+        'merchant_id' => 'SANDBOX_MERCHANT_ID',
+    ],
+];
