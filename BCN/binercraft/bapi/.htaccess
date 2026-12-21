@@ -1,0 +1,12 @@
+Options -Indexes
+RewriteEngine On
+
+# Never expose internal data or configuration artifacts.
+<FilesMatch "^(config\.php|\.htaccess|.*\.json|.*\.lock|.*\.tmp|\.auth-secret)$">
+  Require all denied
+</FilesMatch>
+
+# Route API requests through the single PHP entry point.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

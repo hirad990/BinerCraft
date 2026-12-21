@@ -1,0 +1,11 @@
+Options -Indexes
+RewriteEngine On
+
+# Do not rewrite API requests or existing files/directories.
+RewriteRule ^bapi(?:/|$) - [L]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# React Router routes resolve through the SPA entry point.
+RewriteRule ^ index.html [QSA,L]
