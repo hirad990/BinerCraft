@@ -86,22 +86,114 @@ if ($authSecret === '') {
     $config['auth_secret'] = $storedSecret;
 }
 
-$lock = fopen($dataFile . '.lock', 'c');
-if (!$lock || !flock($lock, LOCK_EX)) fail('Storage is unavailable', 500);
-$rawDb = is_file($dataFile) ? file_get_contents($dataFile) : false;
-$db = db_defaults(is_string($rawDb) ? (json_decode($rawDb, true) ?: []) : []);
+$storageDriver = strtolower(trim((string)($config['db_driver'] ?? 'json')));
+$pdo = null;
+$lock = null;
+$dbTableSql = '';
+
+if ($storageDriver === 'mariadb') {
+    if (!extension_loaded('pdo_mysql')) fail('PHP pdo_mysql extension is required for MariaDB storage.', 500);
+
+    $dbHost = trim((string)($config['db_host'] ?? 'localhost'));
+    $dbPort = max(1, (int)($config['db_port'] ?? 3306));
+    $dbName = trim((string)($config['db_name'] ?? ''));
+    $dbUser = trim((string)($config['db_user'] ?? ''));
+    $dbPass = (string)($config['db_pass'] ?? '');
+    $tableName = trim((string)($config['db_table'] ?? 'binercraft_state'));
+
+    if ($dbName === '' || $dbUser === '') fail('MariaDB database name and username must be configured.', 500);
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $tableName)) fail('Invalid MariaDB table name.', 500);
+    $dbTableSql = $tableName;
+
+    try {
+        $dsn = 'mysql:host=' . $dbHost . ';port=' . $dbPort . ';dbname=' . $dbName . ';charset=utf8mb4';
+        $pdo = new PDO($dsn, $dbUser, $dbPass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => 8,
+        ]);
+
+        // Keep the established BinerCraft MariaDB schema: id=1, payload LONGTEXT.
+        $pdo->exec("CREATE TABLE IF NOT EXISTS {$dbTableSql} (
+            id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+            payload LONGTEXT NOT NULL,
+            updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+        // The first insert is the one-time migration point from the existing JSON file.
+        $pdo->beginTransaction();
+        $seedStatement = $pdo->prepare("INSERT IGNORE INTO {$dbTableSql} (id, payload) VALUES (1, '{}')");
+        $seedStatement->execute();
+
+        if ($seedStatement->rowCount() === 1) {
+            $seedData = [];
+            $seedPath = is_file($dataFile) ? $dataFile : ($dataDir . '/db.example.json');
+            if (is_file($seedPath)) {
+                $seedRaw = file_get_contents($seedPath);
+                $decodedSeed = is_string($seedRaw) ? json_decode($seedRaw, true) : null;
+                if (is_array($decodedSeed)) $seedData = $decodedSeed;
+            }
+
+            $db = db_defaults($seedData);
+            $seedJson = json_encode($db, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+            if ($seedJson === false) throw new RuntimeException('Could not encode initial MariaDB state');
+            $writeSeed = $pdo->prepare("UPDATE {$dbTableSql} SET payload = :payload WHERE id = 1");
+            $writeSeed->execute([':payload' => $seedJson]);
+        } else {
+            $readState = $pdo->query("SELECT payload FROM {$dbTableSql} WHERE id = 1 FOR UPDATE");
+            $storedPayload = $readState->fetchColumn();
+            if (!is_string($storedPayload)) throw new RuntimeException('MariaDB state row is missing');
+            $decodedState = json_decode($storedPayload, true);
+            if (!is_array($decodedState)) throw new RuntimeException('MariaDB state payload is invalid JSON');
+            $db = db_defaults($decodedState);
+        }
+    } catch (Throwable $e) {
+        if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('[BinerCraft API] MariaDB initialization failed: ' . $e->getMessage());
+        fail('MariaDB connection or storage initialization failed. Check the database settings and pdo_mysql extension.', 503);
+    }
+} elseif ($storageDriver === 'json') {
+    $lock = fopen($dataFile . '.lock', 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) fail('Storage is unavailable', 500);
+    $rawDb = is_file($dataFile) ? file_get_contents($dataFile) : false;
+    $decodedDb = is_string($rawDb) ? json_decode($rawDb, true) : [];
+    $db = db_defaults(is_array($decodedDb) ? $decodedDb : []);
+} else {
+    fail('Unsupported database driver. Use mariadb or json.', 500);
+}
+
 $dbDirty = false;
 function save_db(): void {
-    global $db, $dbDirty, $dataFile;
+    global $db, $dbDirty, $dataFile, $storageDriver, $pdo, $dbTableSql;
     $encoded = json_encode($db, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     if ($encoded === false) throw new RuntimeException('Could not encode database');
-    $tmp = $dataFile . '.tmp';
-    if (file_put_contents($tmp, $encoded, LOCK_EX) === false || !rename($tmp, $dataFile)) throw new RuntimeException('Could not save database');
-    @chmod($dataFile, 0640);
+
+    if ($storageDriver === 'mariadb') {
+        if (!$pdo instanceof PDO) throw new RuntimeException('MariaDB connection is unavailable');
+        if (!$pdo->inTransaction()) $pdo->beginTransaction();
+        $statement = $pdo->prepare("UPDATE {$dbTableSql} SET payload = :payload WHERE id = 1");
+        $statement->execute([':payload' => $encoded]);
+        if ($statement->rowCount() === 0) {
+            $check = $pdo->query("SELECT COUNT(*) FROM {$dbTableSql} WHERE id = 1");
+            if ((int)$check->fetchColumn() === 0) throw new RuntimeException('MariaDB state row disappeared');
+        }
+        $pdo->commit();
+    } else {
+        $tmp = $dataFile . '.tmp';
+        if (file_put_contents($tmp, $encoded, LOCK_EX) === false || !rename($tmp, $dataFile)) throw new RuntimeException('Could not save database');
+        @chmod($dataFile, 0640);
+    }
     $dbDirty = false;
 }
-register_shutdown_function(function () use (&$lock, &$dbDirty) {
-    try { if ($dbDirty) save_db(); } catch (Throwable $e) { error_log('[BinerCraft API] ' . $e->getMessage()); }
+register_shutdown_function(function () use (&$lock, &$dbDirty, &$pdo) {
+    try {
+        if ($dbDirty) save_db();
+        elseif ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('[BinerCraft API] ' . $e->getMessage());
+    }
     if (is_resource($lock)) { flock($lock, LOCK_UN); fclose($lock); }
 });
 
@@ -253,7 +345,7 @@ $auth = null;
 require_once __DIR__ . '/extensions.php';
 
 if ($method === 'GET' && in_array($path, ['/', '/health', '/api/health'], true)) {
-    respond(['status' => 'ok', 'service' => 'BinerCraft PHP API', 'database' => 'json', 'apiPrefix' => (string)$config['base_path'], 'timestamp' => now_iso()]);
+    respond(['status' => 'ok', 'service' => 'BinerCraft PHP API', 'database' => $storageDriver, 'apiPrefix' => (string)$config['base_path'], 'timestamp' => now_iso()]);
 }
 
 // Authentication and account management.
