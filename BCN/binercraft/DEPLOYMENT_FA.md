@@ -1,24 +1,21 @@
 # راهنمای انتشار BinerCraft
 
 ## نیازمندی‌ها
-- هاست Apache/cPanel با PHP 8.1 یا جدیدتر و افزونه‌های JSON و OpenSSL
+- هاست Apache/cPanel با PHP 8.1 یا جدیدتر و افزونه‌های JSON، OpenSSL، cURL و mbstring
 - فعال بودن `mod_rewrite` و اجازهٔ استفاده از `.htaccess`
 - HTTPS برای دامنهٔ `binercraft.ir`
 
 ## ساخت خروجی
-با هر Push به شاخهٔ `main` یا اجرای دستی Workflow با نام **BinerCraft Build and Deploy Package**، GitHub Actions فرانت‌اند را Build و Artifact با نام `BinerCraft-public_html` تولید می‌کند.
+با هر Push به شاخه‌های `three`، `master` یا `main`، GitHub Actions ساخت Frontend و بررسی Syntax فایل‌های PHP را اجرا می‌کند. Artifact جدید فقط خروجی Frontend را با نام `BinerCraft-frontend-dist` تولید می‌کند؛ این Workflow به‌صورت خودکار روی هاست Deploy نمی‌کند.
 
-در Artifact سه مورد وجود دارد:
-- `dist/` خروجی خام Vite
-- `bapi/` بک‌اند PHP و فایل داده
-- `BinerCraft-public_html.zip` بستهٔ آمادهٔ آپلود
+Artifact شامل فایل‌های خروجی Frontend است. پوشهٔ `bapi/` باید جداگانه از سورس شاخهٔ `three` در کنار فایل‌های Frontend در `public_html/bapi/` قرار بگیرد. Backend و فایل دیتابیس را با Artifact فرانت‌اند جایگزین نکن.
 
 ## نصب روی هاست
-1. فایل `BinerCraft-public_html.zip` را در پوشهٔ `public_html` استخراج کن.
-2. مطمئن شو `index.html` و پوشهٔ `assets/` مستقیماً داخل `public_html` هستند و پوشهٔ `bapi/` نیز کنار آن‌ها قرار دارد.
-3. فقط فایل `public_html/bapi/config.php` را باز کن و مقدار `admin_password` را با یک رمز قوی عوض کن. کلید نشست به‌صورت خودکار روی هاست در `bapi/data/.auth-secret` ساخته می‌شود و نباید به ریپو اضافه شود.
-4. در صورت استفاده از درگاه پرداخت بله، مقدار `bale_payment_url` را فقط پس از دریافت URL معتبر از سرویس پرداخت تنظیم کن.
-5. از مسیر `https://binercraft.ir/bapi/api/health` پاسخ `status: ok` را بررسی کن.
+1. فایل BinerCraft-frontend-dist.zip را در public_html استخراج کن.
+2. پوشه BCN/binercraft/bapi از شاخه three را در public_html/bapi آپلود کن؛ فایل‌های دیتابیس موجود را حفظ کن.
+3. مقدار admin_password را در public_html/bapi/config.php با رمز قوی تنظیم کن. کلید JWT به‌صورت خودکار در bapi/data/.auth-secret ساخته می‌شود و نباید وارد Git شود.
+4. مقدار ZARINPAL_MERCHANT_ID را در Environment Variables هاست تنظیم کن؛ در صورت نبود امکان تنظیم متغیر محیطی، مقدار merchant_id را فقط در فایل تنظیمات خصوصی هاست قرار بده. sandbox فعلاً باید true بماند.
+5. از مسیر https://binercraft.ir/bapi/api/health پاسخ status: ok را بررسی کن و سپس یک سفارش آزمایشی انجام بده.
 
 ## ورود مدیریت
 نام کاربری اولیه در `config.php` برابر `hirad990` است. رمز ورود همان مقداری است که در `admin_password` تنظیم می‌کنی.
@@ -31,3 +28,20 @@
 
 ## مهاجرت حساب‌های نسخهٔ Node.js
 فایل دادهٔ همراه سورس ارسالی، برای کاربران اولیه رمز هش‌شده ندارد. نسخهٔ Node قبلی برای رمزهای ثبت‌شده از `scrypt` استفاده می‌کرد و PHP این بسته آن قالب قدیمی را خودکار تأیید نمی‌کند؛ بنابراین اگر دیتابیس واقعی هاست شامل حساب‌های ساخته‌شده در نسخهٔ Node است، پیش از جایگزینی دیتابیس برای آن حساب‌ها فرایند بازنشانی رمز لازم است. فایل `db.json` قبلی را بدون بررسی و پشتیبان‌گیری روی دادهٔ جدید کپی نکن. نشست‌های قبلی نیز پس از مهاجرت باید دوباره وارد شوند.
+
+
+## کارکنان و سطح دسترسی
+
+- مدیر از بخش مدیریت، تب «اعضای تیم» را باز می‌کند و کاربر موجود را به Staff تبدیل می‌کند.
+- هر عضو تیم یک سمت (support، moderator، builder، developer، designer یا content_creator) و مجوزهای مستقل دارد.
+- مجوزهای عملیاتی شامل مشاهده، پاسخ و مدیریت تیکت‌ها و مشاهده و بررسی درخواست‌های عضویت است.
+- مسیر پنل کارکنان: /staff. تعلیق عضو تیم دسترسی API او را مسدود می‌کند.
+- تغییرات نقش و مجوزها در گزارش Staff ثبت می‌شود.
+
+## زرین‌پال Sandbox
+
+- از REST API نسخه ۴ استفاده می‌شود: درخواست در /pg/v4/payment/request.json و تأیید در /pg/v4/payment/verify.json.
+- آدرس پرداخت Sandbox از دامنه sandbox.zarinpal.com استفاده می‌کند.
+- قیمت‌های سایت به تومان ذخیره می‌شوند؛ مبلغ ارسالی به درگاه به ریال (ضربدر ۱۰) تبدیل می‌شود.
+- callback تنها پس از تأیید سمت سرور سفارش را paid می‌کند؛ از پارامتر بازگشت مرورگر به‌تنهایی برای تأیید خرید استفاده نمی‌شود.
+- تا زمان تنظیم Merchant ID معتبر Sandbox و تست موفق callback/verify، پرداخت واقعی را فعال نکن.
