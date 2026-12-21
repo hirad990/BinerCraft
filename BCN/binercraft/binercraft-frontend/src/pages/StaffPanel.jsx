@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getToken } from '../lib/auth.js'
+import { API_BASE_URL, getToken } from '../lib/auth.js'
 import Icon from '../components/Icon.jsx'
 
 const labels = {
@@ -16,7 +16,7 @@ const roleNames = {
 }
 const api = async (path, options = {}) => {
   const token = getToken()
-  const response = await fetch('/api' + path, {
+  const response = await fetch(API_BASE_URL + '/api' + path, {
     ...options,
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...(options.headers || {}) },
   })
