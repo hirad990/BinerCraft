@@ -11,6 +11,7 @@ const menuItems = [
   { title: 'لانچر', path: '/launcher' }, { title: 'وبلاگ', path: '/blog' },
   { title: 'قوانین', path: '/rules' }, { title: 'راهنما', path: '/guide' },
   { title: 'پشتیبانی', path: '/support' }, { title: 'عضویت تیم', path: '/apply' },
+  { title: 'میز کار تیم', path: '/staff', staffOnly: true },
 ]
 
 export default function Navbar() {
@@ -48,6 +49,7 @@ export default function Navbar() {
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); document.body.style.overflow = previous }
   }, [isOpen])
   const active = path => path === '/' ? location.pathname === '/' : location.pathname.startsWith(path)
+  const visibleMenuItems = menuItems.filter(item => !item.staffOnly || ['staff', 'admin'].includes(user?.role))
   const close = () => setIsOpen(false)
   const logout = () => { localStorage.removeItem('user'); localStorage.removeItem('token'); localStorage.removeItem('binercraft_admin_token'); window.dispatchEvent(new Event('binercraft-auth-changed')); setUser(null); close(); navigate('/') }
   const linkClass = (path, mobile = false) => `${mobile ? 'w-full px-4 py-3' : 'px-3 py-2'} rounded-xl text-sm font-semibold transition-colors ${active(path) ? 'bg-cyan-400/10 text-cyan-300' : 'text-text-secondary hover:bg-white/5 hover:text-white'}`
@@ -61,7 +63,7 @@ export default function Navbar() {
             <span className="font-rubik text-xl font-black tracking-tight text-white">Biner<span className="text-cyan-300">Craft</span></span>
             <span className="hidden rounded-full border border-cyan-300/20 bg-cyan-300/5 px-2 py-0.5 text-[9px] font-bold tracking-widest text-cyan-200 sm:inline">NETWORK</span>
           </Link>
-          <div className="hidden items-center gap-1 xl:flex">{menuItems.map(item => <Link key={item.path} to={item.path} className={linkClass(item.path)} aria-current={active(item.path) ? 'page' : undefined}>{item.title}</Link>)}</div>
+          <div className="hidden items-center gap-1 xl:flex">{visibleMenuItems.map(item => <Link key={item.path} to={item.path} className={linkClass(item.path)} aria-current={active(item.path) ? 'page' : undefined}>{item.title}</Link>)}</div>
           <div className="flex items-center gap-1 sm:gap-2">
             <div className="hidden sm:block"><NotificationBell/></div>
             <button type="button" onClick={toggleTheme} className="rounded-xl p-2.5 text-slate-300 transition hover:bg-white/5 hover:text-cyan-200" aria-label={isDark ? 'فعال کردن حالت روشن' : 'فعال کردن حالت تاریک'}><Icon name={isDark ? 'sun' : 'moon'} size={19}/></button>
