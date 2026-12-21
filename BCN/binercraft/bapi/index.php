@@ -92,7 +92,9 @@ $lock = null;
 $dbTableSql = '';
 
 if ($storageDriver === 'mariadb') {
-    if (!extension_loaded('pdo_mysql')) fail('PHP pdo_mysql extension is required for MariaDB storage.', 500);
+    if (!extension_loaded('pdo_mysql')) {
+        fail('PHP pdo_mysql extension is required for MariaDB storage.', 503, ['diagnostic' => 'PDO_MYSQL_MISSING']);
+    }
 
     $dbHost = trim((string)($config['db_host'] ?? 'localhost'));
     $dbPort = max(1, (int)($config['db_port'] ?? 3306));
@@ -101,8 +103,12 @@ if ($storageDriver === 'mariadb') {
     $dbPass = (string)($config['db_pass'] ?? '');
     $tableName = trim((string)($config['db_table'] ?? 'binercraft_state'));
 
-    if ($dbName === '' || $dbUser === '') fail('MariaDB database name and username must be configured.', 500);
-    if (!preg_match('/^[A-Za-z0-9_]+$/', $tableName)) fail('Invalid MariaDB table name.', 500);
+    if ($dbName === '' || $dbUser === '' || $dbPass === '') {
+        fail('MariaDB settings are incomplete. Configure db_name, db_user and db_pass in config.local.php or hosting environment variables.', 503, ['diagnostic' => 'DB_CONFIG_INCOMPLETE']);
+    }
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $tableName)) {
+        fail('Invalid MariaDB table name.', 503, ['diagnostic' => 'DB_TABLE_NAME_INVALID']);
+    }
     $dbTableSql = $tableName;
 
     try {
@@ -150,9 +156,31 @@ if ($storageDriver === 'mariadb') {
         }
     } catch (Throwable $e) {
         if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
-        error_log('[BinerCraft API] MariaDB initialization failed: ' . $e->getMessage());
-        fail('MariaDB connection or storage initialization failed. Check the database settings and pdo_mysql extension.', 503);
+
+        $sqlState = (string)$e->getCode();
+        $driverCode = 0;
+        if ($e instanceof PDOException && is_array($e->errorInfo ?? null)) {
+            $sqlState = (string)($e->errorInfo[0] ?? $sqlState);
+            $driverCode = (int)($e->errorInfo[1] ?? 0);
+        }
+
+        $diagnostic = 'DB_INITIALIZATION_FAILED';
+        if ($driverCode === 1045) {
+            $diagnostic = 'DB_AUTH_FAILED';
+        } elseif (in_array($driverCode, [1044, 1142, 1143], true)) {
+            $diagnostic = 'DB_PERMISSION_DENIED';
+        } elseif ($driverCode === 1049) {
+            $diagnostic = 'DB_DATABASE_NOT_FOUND';
+        } elseif (in_array($driverCode, [2002, 2003, 2006], true)) {
+            $diagnostic = 'DB_HOST_UNREACHABLE';
+        } elseif (in_array($sqlState, ['42S02', '42S22'], true)) {
+            $diagnostic = 'DB_SCHEMA_MISMATCH';
+        }
+
+        error_log('[BinerCraft API] ' . $diagnostic . ' SQLSTATE=' . $sqlState . ' driverCode=' . $driverCode . ' message=' . $e->getMessage());
+        fail('MariaDB connection or storage initialization failed. Check the hosting error log; the diagnostic field identifies the failure class.', 503, ['diagnostic' => $diagnostic]);
     }
+}
 } elseif ($storageDriver === 'json') {
     $lock = fopen($dataFile . '.lock', 'c');
     if (!$lock || !flock($lock, LOCK_EX)) fail('Storage is unavailable', 500);
