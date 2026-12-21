@@ -21,7 +21,16 @@ function bc_user_by_id(string $id): ?array {
 function bc_permissions_for_user(array $user): array {
     if (($user['role'] ?? '') === 'admin') return bc_allowed_permissions();
     $permissions = is_array($user['permissions'] ?? null) ? $user['permissions'] : [];
-    return array_values(array_intersect(bc_allowed_permissions(), $permissions));
+
+    // Higher-level permissions include the capabilities needed to use them.
+    if (in_array('tickets.manage', $permissions, true)) {
+        $permissions[] = 'tickets.reply';
+        $permissions[] = 'tickets.read';
+    }
+    if (in_array('tickets.reply', $permissions, true)) $permissions[] = 'tickets.read';
+    if (in_array('applications.review', $permissions, true)) $permissions[] = 'applications.read';
+
+    return array_values(array_intersect(bc_allowed_permissions(), array_unique($permissions)));
 }
 function bc_has_permission(array $auth, string $permission): bool {
     $user = bc_user_by_id((string)($auth['sub'] ?? ''));
@@ -194,6 +203,35 @@ if (($applicationId = route_id('/api/applications/:id', $path)) !== null && $met
         $status = (string)$b['status'];
         if (!in_array($status, ['pending', 'reviewing', 'accepted', 'rejected'], true)) fail('وضعیت درخواست نامعتبر است.');
         $db['applications'][$index]['status'] = $status;
+    }
+    if (($db['applications'][$index]['status'] ?? '') === 'accepted') {
+        $appUserId = (string)($db['applications'][$index]['userId'] ?? '');
+        $userIndex = find_record('users', $appUserId);
+        if ($userIndex !== null && ($db['users'][$userIndex]['role'] ?? '') === 'user') {
+            $position = strtolower(trim((string)($db['applications'][$index]['position'] ?? '')));
+            $roleMap = [
+                'helper' => 'support',
+                'support' => 'support',
+                'moderator' => 'moderator',
+                'builder' => 'builder',
+                'developer' => 'developer',
+                'designer' => 'designer',
+                'content creator' => 'content_creator',
+                'content_creator' => 'content_creator',
+            ];
+            $staffRole = $roleMap[$position] ?? 'support';
+            $permissions = in_array($staffRole, ['support', 'moderator'], true)
+                ? ['tickets.read', 'tickets.reply', 'tickets.manage'] : [];
+            $db['users'][$userIndex]['role'] = 'staff';
+            $db['users'][$userIndex]['staffRole'] = $staffRole;
+            $db['users'][$userIndex]['permissions'] = $permissions;
+            $db['users'][$userIndex]['staffStatus'] = 'active';
+            $db['users'][$userIndex]['staffCreatedAt'] = now_iso();
+            $db['users'][$userIndex]['staffUpdatedAt'] = now_iso();
+            bc_staff_audit((string)$actor['sub'], $appUserId, 'staff.created.from_application', [
+                'applicationId' => $applicationId, 'staffRole' => $staffRole, 'permissions' => $permissions,
+            ]);
+        }
     }
     if (isset($b['staffNote'])) $db['applications'][$index]['staffNote'] = mb_substr(trim((string)$b['staffNote']), 0, 3000);
     $db['applications'][$index]['updatedAt'] = now_iso();
