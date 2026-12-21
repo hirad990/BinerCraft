@@ -234,7 +234,6 @@ export default function BlogPage() {
         <div className="grid gap-3 md:grid-cols-[1fr_210px]">
           <label className="relative block">
             <span className="sr-only">جست‌وجو در مطالب</span>
-            <Icon name="search" size={19} />
             <input value={query} onChange={(event) => { setQuery(event.target.value); setVisibleCount(9) }} placeholder="جست‌وجو در عنوان، متن، نویسنده یا دسته‌بندی..." className="w-full rounded-xl border border-glass-border bg-background py-3 pl-4 pr-11 outline-none transition focus:border-primary-500" />
             <span className="pointer-events-none absolute right-4 top-3.5 text-text-secondary"><Icon name="search" size={18} /></span>
           </label>
