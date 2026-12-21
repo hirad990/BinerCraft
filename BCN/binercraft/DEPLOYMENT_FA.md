@@ -1,7 +1,7 @@
 # راهنمای انتشار BinerCraft
 
 ## نیازمندی‌ها
-- هاست Apache/cPanel با PHP 8.1 یا جدیدتر و افزونه‌های JSON، OpenSSL، cURL و mbstring
+- هاست Apache/cPanel با PHP 8.1 یا جدیدتر و افزونه‌های PDO MySQL (`pdo_mysql`)، JSON، OpenSSL، cURL و mbstring
 - فعال بودن `mod_rewrite` و اجازهٔ استفاده از `.htaccess`
 - HTTPS برای دامنهٔ `binercraft.ir`
 
@@ -12,16 +12,16 @@ Artifact شامل فایل‌های خروجی Frontend است. پوشهٔ `bapi
 
 ## نصب روی هاست
 1. فایل BinerCraft-frontend-dist.zip را در public_html استخراج کن.
-2. پوشه BCN/binercraft/bapi از شاخه three را در public_html/bapi آپلود کن؛ فایل‌های دیتابیس موجود را حفظ کن.
-3. مقدار admin_password را در public_html/bapi/config.php با رمز قوی تنظیم کن. کلید JWT به‌صورت خودکار در bapi/data/.auth-secret ساخته می‌شود و نباید وارد Git شود.
+2. فایل‌های Backend شاخه three را در public_html/bapi قرار بده؛ فایل config.php خصوصی هاست، پوشه data و فایل data/.auth-secret را بازنویسی نکن. تنظیمات واقعی MariaDB را فقط در config.php روی هاست یا Environment Variables نگه دار.
+3. در config.php هاست، db_driver باید mariadb باشد و db_host، db_port، db_name، db_user، db_pass و db_table باید به MariaDB موجود اشاره کنند. نام جدول binercraft_state است. مقدار admin_password را نیز در همان فایل خصوصی با رمز قوی تنظیم کن. کلید JWT در bapi/data/.auth-secret ساخته می‌شود و نباید وارد Git شود.
 4. مقدار ZARINPAL_MERCHANT_ID را در Environment Variables هاست تنظیم کن؛ در صورت نبود امکان تنظیم متغیر محیطی، مقدار merchant_id را فقط در فایل تنظیمات خصوصی هاست قرار بده. sandbox فعلاً باید true بماند.
-5. از مسیر https://binercraft.ir/bapi/api/health پاسخ status: ok را بررسی کن و سپس یک سفارش آزمایشی انجام بده.
+5. از مسیر https://binercraft.ir/bapi/api/health پاسخ status: ok و database: mariadb را بررسی کن و سپس تست‌های ورود، پنل Staff و سفارش آزمایشی را انجام بده.
 
 ## ورود مدیریت
 نام کاربری اولیه در `config.php` برابر `hirad990` است. رمز ورود همان مقداری است که در `admin_password` تنظیم می‌کنی.
 
-## ذخیره‌سازی
-داده‌ها در `bapi/data/db.json` ذخیره می‌شوند. فایل و پوشهٔ داده با `.htaccess` محافظت شده‌اند؛ قابلیت اجرای PHP و نوشتن فایل در `bapi/data/` باید روی هاست فعال باشد. پیش از به‌روزرسانی، از `bapi/data/db.json` نسخهٔ پشتیبان بگیر.
+## ذخیره‌سازی MariaDB
+MariaDB منبع اصلی داده است. API در اولین اجرا جدول `binercraft_state` را با ستون `payload` از نوع `LONGTEXT` ایجاد می‌کند و وضعیت برنامه را در ردیف `id=1` به‌صورت تراکنشی نگه می‌دارد. اگر جدول هنوز ردیف نداشته باشد، دادهٔ موجود `bapi/data/db.json` فقط برای مقداردهی اولیه وارد می‌شود؛ پس از آن خواندن و نوشتن‌ها از MariaDB انجام می‌شوند. پیش از Deploy از دیتابیس در cPanel یا phpMyAdmin خروجی پشتیبان بگیر. فایل `config.php` و رمزهای MariaDB را در GitHub قرار نده.
 
 ## نکتهٔ پرداخت
 اتصال بله در این نسخه فقط URL پرداخت تنظیم‌شده را به فرانت‌اند تحویل می‌دهد؛ این پیاده‌سازی جایگزین API رسمی ایجاد فاکتور، تأیید تراکنش و Callback امضاشدهٔ درگاه نیست. تا زمان تکمیل اتصال رسمی، پرداخت واقعی بله را فعال نکن.
