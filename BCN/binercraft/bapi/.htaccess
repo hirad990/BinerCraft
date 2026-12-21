@@ -1,8 +1,11 @@
 Options -Indexes
 RewriteEngine On
 
+# Preserve Bearer tokens for PHP-FPM / CGI handlers.
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
 # Never expose internal data or configuration artifacts.
-<FilesMatch "^(config\.php|extensions\.php|\.htaccess|.*\.json|.*\.lock|.*\.tmp|\.auth-secret)$">
+<FilesMatch "^(config\.php|config\.local\.php|extensions\.php|\.htaccess|.*\.json|.*\.lock|.*\.tmp|\.auth-secret)$">
   Require all denied
 </FilesMatch>
 
