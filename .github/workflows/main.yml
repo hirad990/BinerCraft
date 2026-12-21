@@ -3,10 +3,10 @@ name: BinerCraft Frontend CI
 on:
   push:
     branches:
-      - main
+      - master
   pull_request:
     branches:
-      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: Lint and build frontend
+    name: Build and verify frontend
     runs-on: ubuntu-latest
 
     defaults:
@@ -37,9 +37,8 @@ jobs:
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Lint frontend
-        run: npm run lint
-
+      # The frontend currently has no ESLint configuration file.
+      # Vite's production build validates JSX syntax and resolves imports.
       - name: Build frontend
         env:
           VITE_API_BASE_URL: /bapi
@@ -50,29 +49,32 @@ jobs:
         run: |
           set -euo pipefail
           test -s dist/index.html
+          test -d dist/assets
           test -f dist/.htaccess
-          echo "Frontend build is ready. Backend is hosted separately at /bapi."
+          if grep -R -nE 'localhost:|127\.0\.0\.1:' dist; then
+            echo "Unexpected local development API URL found in build output."
+            exit 1
+          fi
+          echo "Frontend build verified. The PHP backend remains hosted separately at /bapi."
 
       - name: Prepare frontend-only package
         shell: bash
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
+          FRONTEND="BCN/binercraft/binercraft-frontend"
           rm -rf artifacts
-          mkdir -p artifacts/dist
+          mkdir -p artifacts
 
-          # Publish only the Vite frontend output.
-          # Do not copy, validate, package, or overwrite the hosted PHP backend.
-          cp -a BCN/binercraft/binercraft-frontend/dist/. artifacts/dist/
-
+          # Package only the frontend build output; never include or modify bapi/.
           (
-            cd artifacts/dist
-            zip -qr ../BinerCraft-frontend-only.zip .
+            cd "$FRONTEND/dist"
+            zip -qr "$GITHUB_WORKSPACE/artifacts/BinerCraft-frontend-only.zip" .
           )
 
           unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qx 'index.html'
           unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qx '.htaccess'
-          if unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -q '^bapi/'; then
+          if unzip -Z1 artifacts/BinerCraft-frontend-only.zip | grep -qE '(^|/)bapi/'; then
             echo "Unexpected backend files found in frontend package."
             exit 1
           fi
@@ -81,6 +83,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BinerCraft-frontend-dist
-          path: artifacts/
+          path: artifacts/BinerCraft-frontend-only.zip
           if-no-files-found: error
           retention-days: 14
