@@ -49,14 +49,14 @@ export default function LauncherPage() {
         <div className="container mx-auto grid min-h-[760px] items-center gap-14 px-4 py-20 lg:grid-cols-[.9fr_1.1fr]">
           <motion.div initial={reduceMotion ? false : { opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: .7 }} dir="rtl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-white/5 px-4 py-2 text-sm font-bold text-cyan-200 backdrop-blur-xl">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" /> BinerCraft Launcher
+              <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]" /> ZentrixPad
             </div>
             <h1 className="max-w-2xl text-5xl font-black leading-[1.12] tracking-tight md:text-7xl">
               بازی را از یک<br />
               <span className="bg-gradient-to-l from-cyan-300 via-blue-400 to-violet-400 bg-clip-text text-transparent">جای بهتر شروع کن.</span>
             </h1>
             <p className="mt-7 max-w-xl text-lg leading-9 text-slate-300 md:text-xl">
-              باینر لانچر، لانچر اختصاصی BinerCraft برای مدیریت نسخه‌ها، اجرای سریع Minecraft و اتصال راحت‌تر به دنیای BinerCraft است.
+              ZentrixPad، لانچر اختصاصی BinerCraft برای مدیریت نسخه‌ها، اجرای سریع Minecraft و اتصال راحت‌تر به دنیای BinerCraft است.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <a href={DOWNLOAD_URL} download className="rounded-2xl bg-blue-600 px-7 py-4 font-black shadow-2xl shadow-blue-600/30 transition hover:-translate-y-1 hover:bg-blue-500">دانلود رایگان لانچر ↓</a>
@@ -74,7 +74,7 @@ export default function LauncherPage() {
               <div className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-[#080d1c]">
                 <div className="flex items-center gap-2 border-b border-white/10 px-5 py-4">
                   <span className="h-3 w-3 rounded-full bg-red-400/80" /><span className="h-3 w-3 rounded-full bg-yellow-400/80" /><span className="h-3 w-3 rounded-full bg-green-400/80" />
-                  <span className="mr-auto text-xs text-slate-500">BINER LAUNCHER</span>
+                  <span className="mr-auto text-xs text-slate-500">ZENTRIXPAD</span>
                 </div>
                 <div className="grid min-h-[410px] grid-cols-[88px_1fr]">
                   <aside className="border-l border-white/5 bg-white/[.025] p-3">
@@ -94,11 +94,11 @@ export default function LauncherPage() {
       </section>
 
       <section className="border-y border-white/5 bg-white/[.02] py-5" dir="rtl">
-        <div className="container mx-auto flex flex-wrap items-center justify-center gap-x-10 gap-y-3 px-4 text-sm text-slate-400"><span>ساخته‌شده برای BinerCraft</span><span>•</span><span>مدیریت نسخه‌ها</span><span>•</span><span>اجرای سریع</span><span>•</span><span>طراحی RTL</span><span>•</span><span>آپدیت خودکار</span></div>
+        <div className="container mx-auto flex flex-wrap items-center justify-center gap-x-10 gap-y-3 px-4 text-sm text-slate-400"><span>ZentrixPad برای شبکه BinerCraft</span><span>•</span><span>مدیریت نسخه‌ها</span><span>•</span><span>اجرای سریع</span><span>•</span><span>طراحی RTL</span><span>•</span><span>آپدیت خودکار</span></div>
       </section>
 
       <section className="container mx-auto px-4 py-24" dir="rtl">
-        <div className="mx-auto max-w-2xl text-center"><p className="font-bold text-cyan-300">چرا باینر لانچر؟</p><h2 className="mt-3 text-4xl font-black md:text-5xl">همه‌چیز برای شروع یک بازی خوب</h2><p className="mt-5 leading-8 text-slate-400">قرار نیست لانچر فقط یک دکمه Play باشد؛ باینر لانچر قرار است مرکز کنترل تجربه Minecraft تو باشد.</p></div>
+        <div className="mx-auto max-w-2xl text-center"><p className="font-bold text-cyan-300">چرا ZentrixPad؟</p><h2 className="mt-3 text-4xl font-black md:text-5xl">همه‌چیز برای شروع یک بازی خوب</h2><p className="mt-5 leading-8 text-slate-400">قرار نیست لانچر فقط یک دکمه Play باشد؛ ZentrixPad قرار است مرکز کنترل تجربه Minecraft تو باشد.</p></div>
         <div className="mt-14 grid gap-5 md:grid-cols-2 lg:grid-cols-3">{features.map((feature, i) => <motion.div key={feature.title} initial={reduceMotion ? false : { opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-60px' }} transition={{ delay: i * .05 }} className="rounded-3xl border border-white/10 bg-white/[.035] p-7 backdrop-blur-xl transition hover:-translate-y-1 hover:border-blue-400/25 hover:bg-white/[.055]"><div className="mb-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-500/10 text-cyan-300"><Icon name={feature.icon} size={24}/></div><h3 className="text-xl font-black">{feature.title}</h3><p className="mt-3 leading-7 text-slate-400">{feature.text}</p></motion.div>)}</div>
       </section>
 
@@ -114,7 +114,7 @@ export default function LauncherPage() {
       <section id="download" className="container mx-auto px-4 pb-28" dir="rtl">
         <div className="relative overflow-hidden rounded-[2.5rem] border border-blue-400/20 bg-gradient-to-br from-blue-600/20 via-slate-900 to-violet-700/15 p-10 text-center md:p-16">
           <div className="absolute left-1/2 top-0 h-48 w-96 -translate-x-1/2 rounded-full bg-blue-500/15 blur-3xl" />
-          <div className="relative"><p className="font-bold text-cyan-300">Biner Launcher</p><h2 className="mt-3 text-4xl font-black md:text-6xl">آماده‌ای شروع کنیم؟</h2><p className="mx-auto mt-5 max-w-2xl leading-8 text-slate-400">لانچر باینر را دریافت کن و تجربه جدید BinerCraft را از دسکتاپت شروع کن.</p><div className="mt-8 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD_URL} download className="rounded-2xl bg-blue-600 px-9 py-4 font-black shadow-2xl shadow-blue-600/30 transition hover:-translate-y-1 hover:bg-blue-500">دانلود برای Windows ↓</a><span className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 px-6 py-4 text-sm font-bold text-emerald-300">● نسخه 1.1.0</span></div><div className="mt-5 flex flex-wrap justify-center gap-4 text-xs text-slate-500"><span>Windows</span><span>•</span><span>نسخه 1.1.0</span><span>•</span><span>{launcherUsers === null ? '—' : launcherUsers} کاربر آنلاین در لانچر</span></div></div>
+          <div className="relative"><p className="font-bold text-cyan-300">ZentrixPad</p><h2 className="mt-3 text-4xl font-black md:text-6xl">آماده‌ای شروع کنیم؟</h2><p className="mx-auto mt-5 max-w-2xl leading-8 text-slate-400">ZentrixPad را دریافت کن و تجربه جدید BinerCraft را از دسکتاپت شروع کن.</p><div className="mt-8 flex flex-wrap justify-center gap-3"><a href={DOWNLOAD_URL} download className="rounded-2xl bg-blue-600 px-9 py-4 font-black shadow-2xl shadow-blue-600/30 transition hover:-translate-y-1 hover:bg-blue-500">دانلود برای Windows ↓</a><span className="rounded-2xl border border-emerald-400/20 bg-emerald-400/5 px-6 py-4 text-sm font-bold text-emerald-300">● نسخه 1.1.0</span></div><div className="mt-5 flex flex-wrap justify-center gap-4 text-xs text-slate-500"><span>Windows</span><span>•</span><span>نسخه 1.1.0</span><span>•</span><span>{launcherUsers === null ? '—' : launcherUsers} کاربر آنلاین در لانچر</span></div></div>
         </div>
       </section>
     </main>
