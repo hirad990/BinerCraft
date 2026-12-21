@@ -25,6 +25,8 @@ import SupportPage from './pages/SupportPage.jsx'
 import ContactPage from './pages/ContactPage.jsx'
 import FaqPage from './pages/FaqPage.jsx'
 import ApplyPage from './pages/ApplyPage.jsx'
+import StaffPanel from './pages/StaffPanel.jsx'
+import PaymentResultPage from './pages/PaymentResultPage.jsx'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -69,6 +71,8 @@ export default function App() {
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/admin" element={<AdminPanel />} />
+              <Route path="/staff" element={<StaffPanel />} />
+              <Route path="/payment/result" element={<PaymentResultPage />} />
               <Route path="/rules" element={<RulesPage />} />
               <Route path="/guide" element={<GuidePage />} />
               <Route path="/support" element={<SupportPage />} />
