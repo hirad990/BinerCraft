@@ -1,11 +1,15 @@
-Options -Indexes
+Options -Indexes -MultiViews
 RewriteEngine On
 
-# Do not rewrite API requests or existing files/directories.
-RewriteRule ^bapi(?:/|$) - [L]
-RewriteCond %{REQUEST_FILENAME} -f [OR]
-RewriteCond %{REQUEST_FILENAME} -d
-RewriteRule ^ - [L]
+# API requests belong to the PHP backend.
+RewriteRule ^bapi(?:/|$) - [END]
 
-# React Router routes resolve through the SPA entry point.
-RewriteRule ^ index.html [QSA,L]
+# Force React routes through the SPA entry, even if a same-named directory exists.
+RewriteRule ^(?:admin|staff)(?:/.*)?$ index.html [END,QSA,NC]
+
+# Keep actual assets and files untouched.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^ - [END]
+
+# React Router handles the remaining application routes.
+RewriteRule ^ index.html [END,QSA]
