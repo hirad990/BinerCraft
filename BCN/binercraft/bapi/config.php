@@ -14,6 +14,11 @@ return [
     'admin_password' => '', // Set a strong password here before using /admin.
     'timezone' => 'Asia/Tehran',
     'bale_payment_url' => '',
+    // Keep sandbox enabled while testing. Set ZARINPAL_MERCHANT_ID on the host.
+    'zarinpal' => [
+        'sandbox' => true,
+        'merchant_id' => getenv('ZARINPAL_MERCHANT_ID') ?: '',
+    ],
     'allowed_origins' => [
         'https://binercraft.ir',
         'https://www.binercraft.ir',
