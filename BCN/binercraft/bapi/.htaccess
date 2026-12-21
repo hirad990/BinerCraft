@@ -2,7 +2,7 @@ Options -Indexes
 RewriteEngine On
 
 # Never expose internal data or configuration artifacts.
-<FilesMatch "^(config\.php|\.htaccess|.*\.json|.*\.lock|.*\.tmp|\.auth-secret)$">
+<FilesMatch "^(config\.php|extensions\.php|\.htaccess|.*\.json|.*\.lock|.*\.tmp|\.auth-secret)$">
   Require all denied
 </FilesMatch>
 
