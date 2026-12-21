@@ -12,10 +12,10 @@ Artifact شامل فایل‌های خروجی Frontend است. پوشهٔ `bapi
 
 ## نصب روی هاست
 1. فایل BinerCraft-frontend-dist.zip را در public_html استخراج کن.
-2. فایل‌های Backend شاخه three را در public_html/bapi قرار بده؛ فایل config.php خصوصی هاست، پوشه data و فایل data/.auth-secret را بازنویسی نکن. تنظیمات واقعی MariaDB را فقط در config.php روی هاست یا Environment Variables نگه دار.
-3. در config.php هاست، db_driver باید mariadb باشد و db_host، db_port، db_name، db_user، db_pass و db_table باید به MariaDB موجود اشاره کنند. نام جدول binercraft_state است. مقدار admin_password را نیز در همان فایل خصوصی با رمز قوی تنظیم کن. کلید JWT در bapi/data/.auth-secret ساخته می‌شود و نباید وارد Git شود.
+2. فایل‌های Backend شاخه three را در public_html/bapi قرار بده؛ پوشه data و فایل data/.auth-secret را بازنویسی نکن. اطلاعات واقعی دیتابیس را در فایل خصوصی config.local.php یا Environment Variables نگه دار؛ فایل config.local.php.example فقط نمونه است و باید روی هاست به config.local.php کپی و تکمیل شود.
+3. فایل bapi/config.local.php را از روی config.local.php.example بساز و db_driver را mariadb قرار بده. مقادیر db_host، db_port، db_name، db_user، db_pass و db_table باید به دیتابیس فعلی اشاره کنند؛ نام جدول binercraft_state است. admin_password را نیز فقط در همین فایل خصوصی با رمز قوی تنظیم کن. فایل config.local.php در Git نادیده گرفته شده و از وب قابل دریافت نیست. کلید JWT در bapi/data/.auth-secret ساخته می‌شود و نباید وارد Git شود.
 4. مقدار ZARINPAL_MERCHANT_ID را در Environment Variables هاست تنظیم کن؛ در صورت نبود امکان تنظیم متغیر محیطی، مقدار merchant_id را فقط در فایل تنظیمات خصوصی هاست قرار بده. sandbox فعلاً باید true بماند.
-5. از مسیر https://binercraft.ir/bapi/api/health پاسخ status: ok و database: mariadb را بررسی کن و سپس تست‌های ورود، پنل Staff و سفارش آزمایشی را انجام بده.
+5. از مسیر https://binercraft.ir/bapi/api/health پاسخ status: ok و database: mariadb را بررسی کن. اگر API پاسخ 503 داد، مقدار diagnostic در پاسخ JSON را بررسی کن: DB_CONFIG_INCOMPLETE یعنی تنظیمات خصوصی ناقص است، DB_AUTH_FAILED یعنی نام کاربری/رمز دیتابیس رد شده، DB_DATABASE_NOT_FOUND یعنی نام دیتابیس اشتباه است، DB_PERMISSION_DENIED یعنی کاربر مجوز کافی ندارد، DB_HOST_UNREACHABLE یعنی اتصال به میزبان دیتابیس برقرار نمی‌شود و DB_SCHEMA_MISMATCH یعنی ساختار جدول با مدل مورد انتظار سازگار نیست. سپس تست‌های ورود، پنل مدیریت و سفارش آزمایشی را انجام بده.
 
 ## ورود مدیریت
 نام کاربری اولیه در `config.php` برابر `hirad990` است. رمز ورود همان مقداری است که در `admin_password` تنظیم می‌کنی.
