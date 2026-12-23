@@ -68,7 +68,7 @@ function PostCard({ post, index, reduceMotion }) {
           {post.summary || post.content || 'برای مطالعه جزئیات این مطلب وارد صفحه آن شوید.'}
         </p>
         <div className="mt-5 flex items-center justify-between border-t border-glass-border pt-4">
-          <span className="max-w-[60%] truncate text-xs font-semibold text-text-secondary">{post.author || 'تیم BinerCraft'}</span>
+          <span className="max-w-[60%] truncate text-xs font-semibold text-text-secondary">{post.author ? <Link to={'/profile/' + encodeURIComponent(post.author)} className="transition hover:text-primary-500">{post.author}</Link> : 'تیم BinerCraft'}</span>
           <Link to={'/blog/' + post.id} className="inline-flex items-center gap-2 text-sm font-black text-primary-600 dark:text-primary-400">مطالعه مطلب <Icon name="arrow" size={16} /></Link>
         </div>
       </div>
