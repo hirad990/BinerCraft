@@ -46,6 +46,7 @@ function db_defaults(array $db): array {
         'users' => [], 'products' => [], 'blogPosts' => [], 'blog' => [], 'cart' => [],
         'orders' => [], 'orderItems' => [], 'discounts' => [], 'tickets' => [],
         'applications' => [], 'notifications' => [], 'transactions' => [],
+        'minecraftLinks' => [], 'minecraftLinkCodes' => [], 'minecraftServers' => [], 'minecraftStats' => [], 'minecraftCommands' => [],
         'siteSettings' => [
             'siteName' => 'BinerCraft', 'supportEmail' => 'support@binercraft.ir',
             'supportHours' => 'هر روز، ۹ تا ۲۳', 'contactText' => 'تیم BinerCraft آماده پاسخ‌گویی به شماست.',
@@ -502,11 +503,13 @@ if (($id = route_id('/api/users/:id', $path)) !== null && $method === 'DELETE') 
 if ($method === 'GET' && $path === '/api/products') respond(array_values(array_filter($db['products'], fn($p) => ($p['active'] ?? true) !== false)));
 if ($method === 'GET' && $path === '/api/products/all') { require_admin(); respond($db['products']); }
 if ($method === 'POST' && $path === '/api/products') {
-    require_admin(); $p = ['id' => make_id(), 'name' => (string)($b['name'] ?? ''), 'category' => (string)($b['category'] ?? ''), 'price' => (float)($b['price'] ?? 0), 'description' => (string)($b['description'] ?? ''), 'image' => (string)($b['image'] ?? ''), 'active' => ($b['active'] ?? true) !== false, 'metadata' => $b['metadata'] ?? (object)[], 'createdAt' => now_iso()];
+    require_admin(); $minecraftTarget = trim((string)($b['minecraftTarget'] ?? 'none')); $minecraftCommand = trim((string)($b['minecraftCommand'] ?? '')); if ($minecraftTarget === '') $minecraftTarget = 'none'; if (!preg_match('/^(none|all|velocity|[A-Za-z0-9._-]{1,48})$/', $minecraftTarget)) fail('Minecraft destination is invalid'); if ($minecraftTarget !== 'none' && !bc_minecraft_valid_command($minecraftCommand)) fail('Minecraft command is invalid'); $p = ['id' => make_id(), 'name' => (string)($b['name'] ?? ''), 'category' => (string)($b['category'] ?? ''), 'price' => (float)($b['price'] ?? 0), 'description' => (string)($b['description'] ?? ''), 'image' => (string)($b['image'] ?? ''), 'minecraftTarget' => $minecraftTarget, 'minecraftCommand' => $minecraftCommand, 'active' => ($b['active'] ?? true) !== false, 'metadata' => $b['metadata'] ?? (object)[], 'createdAt' => now_iso()];
     $db['products'][] = $p; $dbDirty = true; respond($p, 201);
 }
 if (($id = route_id('/api/products/:id', $path)) !== null && $method === 'PATCH') {
     require_admin(); $idx = find_record('products', $id); if ($idx === null) fail('Product not found', 404);
+    if (isset($b['minecraftTarget'])) { $target = trim((string)$b['minecraftTarget']); if (!preg_match('/^(none|all|velocity|[A-Za-z0-9._-]{1,48})$/', $target)) fail('Minecraft destination is invalid'); $db['products'][$idx]['minecraftTarget'] = $target; }
+    if (isset($b['minecraftCommand'])) { $command = trim((string)$b['minecraftCommand']); if (!bc_minecraft_valid_command($command)) fail('Minecraft command is invalid'); $db['products'][$idx]['minecraftCommand'] = $command; }
     patch_fields($db['products'][$idx], $b, ['name', 'category', 'description', 'image', 'price', 'active', 'metadata']);
     $dbDirty = true; respond($db['products'][$idx]);
 }
@@ -614,6 +617,7 @@ if ($method === 'POST' && $path === '/api/checkout/wallet') {
         }
         if ($discountIndex === null) fail('Discount not found or expired', 404);
     }
+    bc_minecraft_require_linked($normalized, (string)$auth['sub']);
     $total = max(0, $subtotal - $discountAmount);
     $balance = (float)($db['users'][$userIndex]['wallet'] ?? 0);
     if ($balance < $total) fail('Insufficient wallet balance', 400);
@@ -626,6 +630,7 @@ if ($method === 'POST' && $path === '/api/checkout/wallet') {
         'paymentRef' => 'wallet-' . bin2hex(random_bytes(8)), 'items' => $normalized, 'createdAt' => now_iso(),
     ];
     $db['orders'][] = $order;
+    bc_minecraft_queue_order($normalized, (string)$auth['sub'], (string)$order['id'], 'pending');
     foreach ($normalized as $item) $db['orderItems'][] = array_merge($item, ['orderId' => $order['id']]);
     $db['transactions'][] = ['id' => make_id(), 'userId' => $auth['sub'], 'amount' => $total, 'type' => 'wallet_payment', 'status' => 'completed', 'referenceCode' => $order['paymentRef'], 'createdAt' => now_iso()];
     add_notification('سفارش جدید ثبت شد', 'سفارش ' . substr($order['id'], -8) . ' ثبت و پرداخت شد.', (string)$auth['sub'], 'order');
