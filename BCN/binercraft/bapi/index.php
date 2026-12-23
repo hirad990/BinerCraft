@@ -509,7 +509,7 @@ if ($method === 'POST' && $path === '/api/products') {
 if (($id = route_id('/api/products/:id', $path)) !== null && $method === 'PATCH') {
     require_admin(); $idx = find_record('products', $id); if ($idx === null) fail('Product not found', 404);
     if (isset($b['minecraftTarget'])) { $target = trim((string)$b['minecraftTarget']); if (!preg_match('/^(none|all|velocity|[A-Za-z0-9._-]{1,48})$/', $target)) fail('Minecraft destination is invalid'); $db['products'][$idx]['minecraftTarget'] = $target; }
-    if (isset($b['minecraftCommand'])) { $command = trim((string)$b['minecraftCommand']); if (!bc_minecraft_valid_command($command)) fail('Minecraft command is invalid'); $db['products'][$idx]['minecraftCommand'] = $command; }
+    if (isset($b['minecraftCommand'])) { $command = trim((string)$b['minecraftCommand']); $targetNow = trim((string)($b['minecraftTarget'] ?? $db['products'][$idx]['minecraftTarget'] ?? 'none')); if ($targetNow !== 'none' && !bc_minecraft_valid_command($command)) fail('Minecraft command is invalid'); $db['products'][$idx]['minecraftCommand'] = $command; }
     patch_fields($db['products'][$idx], $b, ['name', 'category', 'description', 'image', 'price', 'active', 'metadata']);
     $dbDirty = true; respond($db['products'][$idx]);
 }
