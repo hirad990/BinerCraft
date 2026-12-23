@@ -21,6 +21,7 @@ $defaults = [
     'db_table' => 'binercraft_state',
 
     'auth_secret' => '',
+    'connector_secret' => '',
     'token_ttl' => 43200,
     'admin_username' => 'hirad990',
     'admin_password' => '',
@@ -62,6 +63,7 @@ $environmentMap = [
     'db_pass' => 'DB_PASS',
     'db_table' => 'DB_TABLE',
     'auth_secret' => 'AUTH_SECRET',
+    'connector_secret' => 'BINERCONNECTOR_SECRET',
     'admin_username' => 'ADMIN_USERNAME',
     'admin_password' => 'ADMIN_PASSWORD',
     'zarinpal.merchant_id' => 'ZARINPAL_MERCHANT_ID',
