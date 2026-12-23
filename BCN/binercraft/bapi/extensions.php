@@ -4,6 +4,8 @@ if (!defined('BINERCRAFT_API_BOOTSTRAPPED')) {
     exit;
 }
 
+require_once __DIR__ . '/connector.php';
+
 /* BinerCraft staff RBAC and ZarinPal sandbox extensions.
  * Product prices are stored in Toman and converted to Rial for ZarinPal.
  */
@@ -294,6 +296,7 @@ if ($method === 'POST' && $path === '/api/payments/zarinpal/request') {
         $subtotal += $unitPrice * $quantity;
         $normalized[] = ['id' => make_id(), 'productId' => $productId, 'name' => (string)($product['name'] ?? ''), 'price' => $unitPrice, 'quantity' => $quantity];
     }
+    bc_minecraft_require_linked($normalized, (string)$auth['sub']);
     $discountCode = strtoupper(trim((string)($b['discountCode'] ?? '')));
     $discountAmount = 0.0;
     if ($discountCode !== '') {
@@ -322,6 +325,7 @@ if ($method === 'POST' && $path === '/api/payments/zarinpal/request') {
         'paymentProvider' => 'zarinpal', 'authority' => '', 'paymentRef' => null,
         'items' => $normalized, 'createdAt' => now_iso(), 'updatedAt' => now_iso(),
     ];
+    bc_minecraft_queue_order($normalized, (string)$auth['sub'], $orderId, 'waiting_payment');
     $dbDirty = true;
     save_db();
 
@@ -423,6 +427,7 @@ if ($method === 'GET' && $path === '/api/payments/zarinpal/callback') {
     ));
     add_notification('پرداخت سفارش تأیید شد', 'سفارش ' . substr($orderId, -8) . ' با موفقیت پرداخت شد.', (string)$order['userId'], 'order');
     unset($order);
+    bc_minecraft_activate_order($orderId);
     $dbDirty = true;
     bc_payment_result_redirect('success', $orderId);
 }
