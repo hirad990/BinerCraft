@@ -94,7 +94,9 @@ function bc_minecraft_stats(string $uuid): array {
             $value = trim((string)($row['rank'] ?? 'member'));
             $rank = ($value === '' || strcasecmp($value, 'default') === 0) ? 'member' : $value;
         }
-        if (!empty($row['online'])) {
+        $updatedEpoch = $updated !== '' ? strtotime($updated) : false;
+        // A crashed/offline backend must not leave a player marked online forever.
+        if (!empty($row['online']) && $updatedEpoch !== false && $updatedEpoch >= time() - 120) {
             $sid = (string)($row['serverId'] ?? '');
             $online[] = ['id' => $sid, 'name' => $names[$sid] ?? $sid];
         }
