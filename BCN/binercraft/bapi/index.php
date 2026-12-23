@@ -430,8 +430,49 @@ if ($method === 'GET' && $path === '/api/auth/me') {
 if ($method === 'PATCH' && $path === '/api/account') {
     $auth = current_auth(); $idx = find_record('users', (string)$auth['sub']); if ($idx === null) fail('User not found', 404);
     patch_fields($db['users'][$idx], $b, ['email', 'displayName', 'username', 'avatar']);
+    if (array_key_exists('bio', $b)) $db['users'][$idx]['bio'] = mb_substr(trim((string)$b['bio']), 0, 500, 'UTF-8');
+    if (array_key_exists('profession', $b)) $db['users'][$idx]['profession'] = mb_substr(trim((string)$b['profession']), 0, 80, 'UTF-8');
     if (!empty($b['password'])) $db['users'][$idx]['passwordHash'] = password_hash((string)$b['password'], PASSWORD_DEFAULT);
     $dbDirty = true; respond(safe_user($db['users'][$idx]));
+}
+
+// Public member profile. Only explicitly public fields and published posts are exposed.
+if (($publicUsername = route_id('/api/users/:username/profile', $path)) !== null && $method === 'GET') {
+    $profileUser = null;
+    foreach ($db['users'] as $candidate) {
+        if (strcasecmp((string)($candidate['username'] ?? ''), $publicUsername) === 0) {
+            $profileUser = $candidate;
+            break;
+        }
+    }
+    if ($profileUser === null) fail('User not found', 404);
+
+    $profileUserId = (string)($profileUser['id'] ?? '');
+    $profileUsername = (string)($profileUser['username'] ?? '');
+    $profileDisplayName = (string)($profileUser['displayName'] ?? $profileUsername);
+    $profilePosts = array_values(array_filter($db['blogPosts'], function ($post) use ($profileUserId, $profileUsername, $profileDisplayName) {
+        if (($post['published'] ?? true) === false) return false;
+        $authorId = (string)($post['authorId'] ?? '');
+        if ($authorId !== '') return $authorId === $profileUserId;
+        $legacyAuthor = trim((string)($post['author'] ?? ''));
+        return $legacyAuthor !== ''
+            && (strcasecmp($legacyAuthor, $profileUsername) === 0 || strcasecmp($legacyAuthor, $profileDisplayName) === 0);
+    }));
+    usort($profilePosts, fn($a, $b) => strcmp((string)($b['createdAt'] ?? $b['date'] ?? ''), (string)($a['createdAt'] ?? $a['date'] ?? '')));
+
+    $postFields = array_flip(['id', 'title', 'summary', 'content', 'author', 'date', 'createdAt', 'category', 'image', 'likes']);
+    $profilePosts = array_map(fn($post) => array_intersect_key($post, $postFields), $profilePosts);
+    $publicProfile = [
+        'username' => $profileUsername,
+        'displayName' => $profileDisplayName,
+        'role' => (string)($profileUser['role'] ?? 'user'),
+        'staffRole' => (string)($profileUser['staffRole'] ?? ''),
+        'bio' => (string)($profileUser['bio'] ?? ''),
+        'profession' => (string)($profileUser['profession'] ?? $profileUser['prof'] ?? ''),
+        'avatar' => (string)($profileUser['avatar'] ?? ''),
+        'createdAt' => (string)($profileUser['createdAt'] ?? ''),
+    ];
+    respond(['user' => $publicProfile, 'posts' => $profilePosts]);
 }
 
 // Administrator user management.
