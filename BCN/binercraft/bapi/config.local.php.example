@@ -11,6 +11,8 @@ return [
     'db_user' => 'CPANEL_DATABASE_USER',
     'db_pass' => 'REPLACE_WITH_ROTATED_DATABASE_PASSWORD',
     'db_table' => 'binercraft_state',
+    // Generate a long random secret and use the exact same value in Velocity/Paper configs.
+    'connector_secret' => 'REPLACE_WITH_A_RANDOM_64_HEX_CHARACTER_SECRET',
 
     'admin_username' => 'hirad990',
     'admin_password' => 'SET_A_NEW_STRONG_ADMIN_PASSWORD',
