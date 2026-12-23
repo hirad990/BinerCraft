@@ -10,6 +10,7 @@ import ProductDetailPage from './pages/ProductDetailPage.jsx'
 import BlogPage from './pages/BlogPage.jsx'
 import BlogDetailPage from './pages/BlogDetailPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import PublicProfilePage from './pages/PublicProfilePage.jsx'
 import AccountSettingsPage from './pages/AccountSettingsPage.jsx'
 import WalletPage from './pages/WalletPage.jsx'
 import OrdersPage from './pages/OrdersPage.jsx'
@@ -62,6 +63,7 @@ export default function App() {
               <Route path="/blog" element={<BlogPage />} />
               <Route path="/blog/:id" element={<BlogDetailPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile/:user" element={<PublicProfilePage />} />
               <Route path="/settings" element={<AccountSettingsPage />} />
               <Route path="/wallet" element={<WalletPage />} />
               <Route path="/orders" element={<OrdersPage />} />
