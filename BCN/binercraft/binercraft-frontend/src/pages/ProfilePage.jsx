@@ -6,6 +6,13 @@ import Icon from '../components/Icon.jsx'
 const money = value => `${new Intl.NumberFormat('fa-IR').format(Number(value || 0))} تومان`
 const date = value => { try { return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) } catch { return '—' } }
 const fallbackAvatar = '/avatar-fallback.svg'
+const formatPlaytime = value => {
+  const seconds = Math.max(0, Number(value || 0))
+  const hours = Math.floor(seconds / 3600)
+  const days = Math.floor(hours / 24)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  return days ? `${days.toLocaleString('fa-IR')} روز و ${(hours % 24).toLocaleString('fa-IR')} ساعت` : `${hours.toLocaleString('fa-IR')} ساعت و ${minutes.toLocaleString('fa-IR')} دقیقه`
+}
 
 function WorldBackdrop() {
   return <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1400 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -29,6 +36,11 @@ export default function ProfilePage() {
   const [notifications, setNotifications] = useState([])
   const [applications, setApplications] = useState([])
   const [error, setError] = useState('')
+  const [minecraftLink, setMinecraftLink] = useState(null)
+  const [minecraftCode, setMinecraftCode] = useState('')
+  const [minecraftBusy, setMinecraftBusy] = useState(false)
+  const [minecraftError, setMinecraftError] = useState('')
+  const [minecraftNotice, setMinecraftNotice] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -58,6 +70,58 @@ export default function ProfilePage() {
   const openTickets = tickets.filter(ticket => !['closed', 'resolved'].includes(ticket.status || 'open'))
   const unread = notifications.filter(item => !item.read && !item.isRead).length
   const pendingApplication = applications.find(item => ['pending', 'reviewing'].includes(item.status))
+  const minecraftToken = user?.token || getToken()
+
+  useEffect(() => {
+    if (!minecraftToken) return undefined
+    let alive = true
+    const loadMinecraftLink = async () => {
+      try {
+        const response = await fetch('/api/minecraft/me', { headers: { Authorization: `Bearer ${minecraftToken}` }, cache: 'no-store' })
+        const payload = await response.json().catch(() => ({}))
+        if (response.ok && alive) {
+          setMinecraftLink(payload)
+          if (payload.linked) setMinecraftCode('')
+        }
+      } catch { /* The account dashboard remains usable when Minecraft is offline. */ }
+    }
+    loadMinecraftLink()
+    const timer = window.setInterval(loadMinecraftLink, 15000)
+    return () => { alive = false; window.clearInterval(timer) }
+  }, [minecraftToken])
+
+  const createMinecraftCode = async () => {
+    if (!minecraftToken) return
+    setMinecraftBusy(true); setMinecraftError(''); setMinecraftNotice('')
+    try {
+      const response = await fetch('/api/minecraft/link-code', { method: 'POST', headers: { Authorization: `Bearer ${minecraftToken}` } })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'ساخت کد اتصال ناموفق بود.')
+      setMinecraftCode(payload.code || '')
+      setMinecraftNotice('کد اتصال ساخته شد و تا ۵ دقیقه اعتبار دارد.')
+    } catch (requestError) {
+      setMinecraftError(requestError.message || 'ساخت کد اتصال ناموفق بود.')
+    } finally { setMinecraftBusy(false) }
+  }
+
+  const disconnectMinecraft = async () => {
+    if (!minecraftToken || !window.confirm('اتصال حساب Minecraft از حساب BinerCraft قطع شود؟')) return
+    setMinecraftBusy(true); setMinecraftError(''); setMinecraftNotice('')
+    try {
+      const response = await fetch('/api/minecraft/link', { method: 'DELETE', headers: { Authorization: `Bearer ${minecraftToken}` } })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'قطع اتصال ناموفق بود.')
+      setMinecraftLink({ linked: false }); setMinecraftCode('')
+      setMinecraftNotice('اتصال حساب Minecraft قطع شد.')
+    } catch (requestError) {
+      setMinecraftError(requestError.message || 'قطع اتصال ناموفق بود.')
+    } finally { setMinecraftBusy(false) }
+  }
+
+  const copyMinecraftCode = async () => {
+    try { await navigator.clipboard.writeText(minecraftCode); setMinecraftNotice('کد اتصال کپی شد.') }
+    catch { setMinecraftError('امکان کپی خودکار وجود ندارد؛ کد را دستی کپی کنید.') }
+  }
 
   if (loading) return <main className="container mx-auto max-w-7xl px-4 py-12"><div className="h-[520px] animate-pulse rounded-3xl border border-glass-border bg-glass-bg"/></main>
   if (!user) return <main className="container mx-auto max-w-3xl px-4 py-16 text-center"><div className="bc-panel rounded-3xl p-10"><span className="bc-icon-box"><Icon name="user" size={28}/></span><h1 className="mt-5 text-2xl font-black text-white">برای مشاهده داشبورد وارد شوید</h1><Link to="/login" className="bc-button mt-6">ورود به حساب</Link></div></main>
@@ -81,9 +145,43 @@ export default function ProfilePage() {
 
           <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Metric icon="wallet" label="کیف پول" value={money(user.wallet)} sub="موجودی فعلی حساب"/>
-            <Metric icon="crown" label="رتبه سرور" value={user.rank || 'بدون رنک'} sub="رتبه Minecraft"/>
-            <Metric icon="clock" label="زمان بازی" value={user.playtime || 'نامشخص'} sub="زمان ثبت‌شده در سرور"/>
+            <Metric icon="crown" label="رتبه سرور" value={minecraftLink?.linked ? minecraftLink.rank || 'member' : user.rank || 'بدون رنک'} sub="رتبه Minecraft"/>
+            <Metric icon="clock" label="زمان بازی" value={minecraftLink?.linked ? formatPlaytime(minecraftLink.playtimeSeconds) : user.playtime || 'نامشخص'} sub="زمان ثبت‌شده در شبکه"/>
             <Metric icon="shield" label="وضعیت حساب" value="فعال" sub={user.role === 'admin' ? 'مدیر سامانه' : 'عضو BinerCraft'}/>
+          </section>
+
+          <section className="bc-panel rounded-2xl p-5 sm:p-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+              <div>
+                <p className="text-[11px] font-black tracking-widest text-cyan-300">BINERCONNECTOR</p>
+                <h2 className="mt-1 text-xl font-black text-white">اتصال حساب Minecraft</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-400">حساب Minecraft خود را با یک کد یک‌بارمصرف به حساب BinerCraft متصل کن تا رتبه و زمان بازی تمام سرورها در پروفایلت نمایش داده شود.</p>
+              </div>
+              {minecraftLink?.linked && <span className="inline-flex h-fit items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-bold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-300"/> متصل</span>}
+            </div>
+            {minecraftLink?.linked ? (
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-xl border border-white/5 bg-white/[.025] p-4"><p className="text-xs text-slate-400">نام Minecraft</p><strong className="mt-2 block text-lg font-black text-white">{minecraftLink.username}</strong></div>
+                <div className="rounded-xl border border-white/5 bg-white/[.025] p-4"><p className="text-xs text-slate-400">رتبه شبکه</p><strong className="mt-2 block text-lg font-black text-cyan-200">{minecraftLink.rank || 'member'}</strong></div>
+                <div className="rounded-xl border border-white/5 bg-white/[.025] p-4"><p className="text-xs text-slate-400">زمان بازی کلی</p><strong className="mt-2 block text-lg font-black text-white">{formatPlaytime(minecraftLink.playtimeSeconds)}</strong></div>
+                <div className="rounded-xl border border-white/5 bg-white/[.025] p-4"><p className="text-xs text-slate-400">وضعیت بازی</p><strong className={`mt-2 block text-lg font-black ${minecraftLink.online ? 'text-emerald-300' : 'text-slate-300'}`}>{minecraftLink.online ? 'آنلاین' : 'آفلاین'}</strong><p className="mt-1 text-[11px] text-slate-500">{minecraftLink.servers?.map(server => server.name).join('، ') || 'در حال حاضر روی سروری نیست'}</p></div>
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 xl:col-span-4">
+                  <p className="text-xs text-slate-500">UUID: <span className="font-mono">{minecraftLink.uuid}</span></p>
+                  <button type="button" disabled={minecraftBusy} onClick={disconnectMinecraft} className="rounded-xl border border-rose-400/20 px-4 py-2.5 text-sm font-bold text-rose-300 transition hover:bg-rose-400/10 disabled:opacity-50">{minecraftBusy ? 'در حال انجام...' : 'قطع اتصال'}</button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 rounded-xl border border-cyan-300/10 bg-cyan-300/[.035] p-4 sm:p-5">
+                <p className="text-sm font-bold text-white">۱. یک کد اتصال بساز</p>
+                <button type="button" disabled={minecraftBusy} onClick={createMinecraftCode} className="mt-3 rounded-xl bg-cyan-500 px-4 py-2.5 text-sm font-black text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50">{minecraftBusy ? 'در حال ساخت...' : 'ساخت کد ۶ رقمی'}</button>
+                {minecraftCode && <div className="mt-4 flex flex-wrap items-center gap-3"><code className="rounded-xl border border-cyan-300/20 bg-slate-950 px-5 py-3 font-mono text-2xl font-black tracking-[.3em] text-cyan-200">{minecraftCode}</code><button type="button" onClick={copyMinecraftCode} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-slate-200">کپی کد</button><span className="text-xs text-amber-200">۵ دقیقه اعتبار</span></div>}
+                <p className="mt-5 text-sm font-bold text-white">۲. در سرور Minecraft این دستور را اجرا کن:</p>
+                <code className="mt-2 inline-block rounded-lg bg-slate-950 px-3 py-2 font-mono text-sm text-cyan-200">/connect-site {minecraftCode || '{6-digit-code}'}</code>
+                <p className="mt-2 text-xs leading-6 text-slate-400">کد را فقط داخل بازی وارد کن. پس از تأیید، این بخش به‌صورت خودکار به وضعیت متصل تغییر می‌کند.</p>
+              </div>
+            )}
+            {minecraftError && <p className="mt-4 rounded-xl border border-rose-400/20 bg-rose-400/10 p-3 text-xs text-rose-200">{minecraftError}</p>}
+            {minecraftNotice && <p className="mt-4 rounded-xl border border-emerald-400/20 bg-emerald-400/10 p-3 text-xs text-emerald-200">{minecraftNotice}</p>}
           </section>
 
           <section className="grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
