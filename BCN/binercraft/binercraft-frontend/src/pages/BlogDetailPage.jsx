@@ -123,7 +123,7 @@ export default function BlogDetailPage() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-semibold text-text-secondary">
             <span className="inline-flex items-center gap-2"><Icon name="calendar" size={16} />{formatDate(post)}</span>
             <span className="inline-flex items-center gap-2"><Icon name="clock" size={16} />{estimateReadTime(post)} دقیقه مطالعه</span>
-            <span>نویسنده: {post.author || 'تیم BinerCraft'}</span>
+            <span>نویسنده: {post.author ? <Link to={'/profile/' + encodeURIComponent(post.author)} className="font-bold text-primary-500 transition hover:underline">{post.author}</Link> : 'تیم BinerCraft'}</span>
           </div>
           <h1 className="mt-6 text-3xl font-black leading-[1.65] tracking-tight sm:text-5xl">{post.title}</h1>
           {post.summary && <p className="mt-6 border-r-2 border-primary-500 pr-5 text-base leading-9 text-text-secondary sm:text-lg">{post.summary}</p>}
