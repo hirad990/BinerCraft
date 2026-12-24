@@ -71,7 +71,11 @@ function bc_minecraft_queue_order(array $items, string $userId, string $orderId,
 }
 function bc_minecraft_activate_order(string $orderId): void {
     global $db, $dbDirty;
-    foreach ($db['minecraftCommands'] ?? [] as &$cmd) {
+    if ($orderId === '' || !isset($db['minecraftCommands']) || !is_array($db['minecraftCommands'])) return;
+
+    // Iterate the real state array by reference. Using ($db['minecraftCommands'] ?? [])
+    // creates a temporary expression, so mutations would never reach the stored queue.
+    foreach ($db['minecraftCommands'] as &$cmd) {
         if ((string)($cmd['orderId'] ?? '') === $orderId && ($cmd['status'] ?? '') === 'waiting_payment') {
             $cmd['status'] = 'pending';
             $cmd['activatedAt'] = now_iso();
@@ -79,6 +83,99 @@ function bc_minecraft_activate_order(string $orderId): void {
         }
     }
     unset($cmd);
+}
+
+function bc_minecraft_recover_paid_orders(): void {
+    global $db, $dbDirty;
+    if (empty($db['minecraftCommands']) || !is_array($db['minecraftCommands'])) return;
+
+    $paidOrders = [];
+    foreach (($db['orders'] ?? []) as $order) {
+        if (($order['paymentProvider'] ?? '') !== 'zarinpal'
+            || ($order['paymentStatus'] ?? '') !== 'verified'
+            || ($order['status'] ?? '') !== 'paid') continue;
+        $id = (string)($order['id'] ?? '');
+        if ($id !== '') $paidOrders[$id] = true;
+    }
+    if (!$paidOrders) return;
+
+    // Recover commands that were left waiting by the old activation bug.
+    foreach ($db['minecraftCommands'] as &$cmd) {
+        $orderId = (string)($cmd['orderId'] ?? '');
+        if (($cmd['status'] ?? '') === 'waiting_payment' && isset($paidOrders[$orderId])) {
+            $cmd['status'] = 'pending';
+            $cmd['activatedAt'] = now_iso();
+            $dbDirty = true;
+        }
+    }
+    unset($cmd);
+}
+
+function bc_minecraft_claim_commands(string $serverId): array {
+    global $db, $dbDirty;
+    if (!isset($db['minecraftCommands']) || !is_array($db['minecraftCommands'])) return [];
+
+    $claimed = [];
+    foreach ($db['minecraftCommands'] as &$cmd) {
+        if (!in_array(($cmd['status'] ?? ''), ['pending', 'processing'], true)) continue;
+        $target = (string)($cmd['targetServer'] ?? '');
+        $expected = is_array($cmd['expectedServers'] ?? null) ? $cmd['expectedServers'] : [];
+
+        if ($target === 'all') {
+            if ($serverId === 'velocity') continue;
+
+            if (!$expected) {
+                $expected = [];
+                foreach (($db['minecraftServers'] ?? []) as $srv) {
+                    $sid = (string)($srv['id'] ?? '');
+                    if ($sid !== '' && $sid !== 'velocity') $expected[] = $sid;
+                }
+                $expected = array_values(array_unique($expected));
+
+                // Do not assign an "all servers" order to whichever Paper polls first.
+                // Wait for Velocity to publish the authoritative backend list.
+                if (!$expected) continue;
+
+                $cmd['expectedServers'] = $expected;
+                $dbDirty = true;
+            }
+            if (!in_array($serverId, $expected, true)) continue;
+        } elseif ($target !== $serverId) {
+            continue;
+        }
+
+        $deliveries = is_array($cmd['deliveries'] ?? null) ? $cmd['deliveries'] : [];
+        $delivery = $deliveries[$serverId] ?? [];
+        $state = (string)($delivery['status'] ?? '');
+        if ($state === 'executed') continue;
+        if ($state === 'processing' && (time() - (int)($delivery['claimedAtEpoch'] ?? time())) < 90) continue;
+
+        $attempts = (int)($delivery['attempts'] ?? 0);
+        if ($attempts >= 5) continue;
+
+        if (!isset($cmd['deliveries']) || !is_array($cmd['deliveries'])) $cmd['deliveries'] = [];
+        $cmd['deliveries'][$serverId] = [
+            'status' => 'processing',
+            'attempts' => $attempts + 1,
+            'claimedAtEpoch' => time(),
+            'claimedAt' => now_iso(),
+        ];
+        $cmd['status'] = 'processing';
+        $claimed[] = [
+            'id' => (string)($cmd['id'] ?? ''),
+            'orderId' => (string)($cmd['orderId'] ?? ''),
+            'productId' => (string)($cmd['productId'] ?? ''),
+            'playerUuid' => (string)($cmd['playerUuid'] ?? ''),
+            'playerUsername' => (string)($cmd['playerUsername'] ?? ''),
+            'command' => (string)($cmd['command'] ?? ''),
+            'targetServer' => $target,
+        ];
+        if (count($claimed) >= 30) break;
+    }
+    unset($cmd);
+
+    if ($claimed) $dbDirty = true;
+    return $claimed;
 }
 function bc_minecraft_stats(string $uuid): array {
     global $db;
@@ -149,6 +246,9 @@ if ($method === 'GET' && $path === '/api/minecraft/servers') {
     respond(array_values(array_filter($db['minecraftServers'] ?? [], fn($s) => (string)($s['id'] ?? '') !== 'velocity')));
 }
 
+/* Recover paid deliveries created before the queue activation fix. */
+bc_minecraft_recover_paid_orders();
+
 /* Shared-secret authenticated server routes. */
 if ($method === 'POST' && $path === '/api/connector/servers/sync') {
     bc_connector_require_key(); $incoming = is_array($b['servers'] ?? null) ? $b['servers'] : []; $servers = [];
@@ -212,36 +312,10 @@ if ($method === 'POST' && $path === '/api/connector/stats') {
     $dbDirty = true; respond(['success' => true, 'received' => count($players)]);
 }
 if ($method === 'POST' && $path === '/api/connector/commands/claim') {
-    bc_connector_require_key(); $serverId = trim((string)($b['serverId'] ?? ''));
+    bc_connector_require_key();
+    $serverId = trim((string)($b['serverId'] ?? ''));
     if (!preg_match('/^[A-Za-z0-9._-]{1,48}$/', $serverId)) fail('Command destination is invalid.', 422);
-    $claimed = [];
-    foreach ($db['minecraftCommands'] as &$cmd) {
-        if (!in_array(($cmd['status'] ?? ''), ['pending', 'processing'], true)) continue;
-        $target = (string)($cmd['targetServer'] ?? ''); $expected = is_array($cmd['expectedServers'] ?? null) ? $cmd['expectedServers'] : [];
-        if ($target === 'all') {
-            if ($serverId === 'velocity') continue;
-            if (!$expected) {
-                foreach (($db['minecraftServers'] ?? []) as $srv) if (!empty($srv['id'])) $expected[] = (string)$srv['id'];
-                if (!$expected) $expected = [$serverId];
-                $cmd['expectedServers'] = array_values(array_unique($expected));
-            }
-            if (!in_array($serverId, $expected, true)) continue;
-        } elseif ($target !== $serverId) continue;
-        $delivery = $cmd['deliveries'][$serverId] ?? []; $state = (string)($delivery['status'] ?? '');
-        if ($state === 'executed') continue;
-        if ($state === 'processing' && (time() - (int)($delivery['claimedAtEpoch'] ?? time())) < 90) continue;
-        $attempts = (int)($delivery['attempts'] ?? 0); if ($attempts >= 5) continue;
-        $cmd['deliveries'][$serverId] = ['status' => 'processing', 'attempts' => $attempts + 1, 'claimedAtEpoch' => time(), 'claimedAt' => now_iso()];
-        $cmd['status'] = 'processing';
-        $claimed[] = [
-            'id' => (string)$cmd['id'], 'orderId' => (string)($cmd['orderId'] ?? ''),
-            'productId' => (string)($cmd['productId'] ?? ''), 'playerUuid' => (string)($cmd['playerUuid'] ?? ''),
-            'playerUsername' => (string)($cmd['playerUsername'] ?? ''), 'command' => (string)($cmd['command'] ?? ''),
-            'targetServer' => $target,
-        ];
-        if (count($claimed) >= 30) break;
-    }
-    unset($cmd); if ($claimed) $dbDirty = true; respond(['commands' => $claimed]);
+    respond(['commands' => bc_minecraft_claim_commands($serverId)]);
 }
 if ($method === 'POST' && $path === '/api/connector/commands/ack') {
     bc_connector_require_key();
