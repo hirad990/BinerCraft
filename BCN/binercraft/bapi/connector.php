@@ -246,9 +246,6 @@ if ($method === 'GET' && $path === '/api/minecraft/servers') {
     respond(array_values(array_filter($db['minecraftServers'] ?? [], fn($s) => (string)($s['id'] ?? '') !== 'velocity')));
 }
 
-/* Recover paid deliveries created before the queue activation fix. */
-bc_minecraft_recover_paid_orders();
-
 /* Shared-secret authenticated server routes. */
 if ($method === 'POST' && $path === '/api/connector/servers/sync') {
     bc_connector_require_key(); $incoming = is_array($b['servers'] ?? null) ? $b['servers'] : []; $servers = [];
@@ -313,6 +310,7 @@ if ($method === 'POST' && $path === '/api/connector/stats') {
 }
 if ($method === 'POST' && $path === '/api/connector/commands/claim') {
     bc_connector_require_key();
+    bc_minecraft_recover_paid_orders();
     $serverId = trim((string)($b['serverId'] ?? ''));
     if (!preg_match('/^[A-Za-z0-9._-]{1,48}$/', $serverId)) fail('Command destination is invalid.', 422);
     respond(['commands' => bc_minecraft_claim_commands($serverId)]);
