@@ -52,6 +52,7 @@ jobs:
           php -l BCN/binercraft/bapi/extensions.php
           php -l BCN/binercraft/bapi/config.php
           php -l BCN/binercraft/bapi/connector.php
+          php BCN/binercraft/bapi/tests/connector-queue.test.php
 
       - name: Install frontend dependencies
         run: npm install --no-audit --no-fund
