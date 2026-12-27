@@ -22,6 +22,11 @@ $defaults = [
 
     'auth_secret' => '',
     'connector_secret' => '',
+    'discord_oauth' => [
+        'client_id' => '',
+        'client_secret' => '',
+        'redirect_uri' => '',
+    ],
     'token_ttl' => 43200,
     'admin_username' => 'hirad990',
     'admin_password' => '',
@@ -64,6 +69,9 @@ $environmentMap = [
     'db_table' => 'DB_TABLE',
     'auth_secret' => 'AUTH_SECRET',
     'connector_secret' => 'BINERCONNECTOR_SECRET',
+    'discord_oauth.client_id' => 'DISCORD_CLIENT_ID',
+    'discord_oauth.client_secret' => 'DISCORD_CLIENT_SECRET',
+    'discord_oauth.redirect_uri' => 'DISCORD_REDIRECT_URI',
     'admin_username' => 'ADMIN_USERNAME',
     'admin_password' => 'ADMIN_PASSWORD',
     'zarinpal.merchant_id' => 'ZARINPAL_MERCHANT_ID',

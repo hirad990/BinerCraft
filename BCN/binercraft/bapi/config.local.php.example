@@ -14,6 +14,13 @@ return [
     // Generate a long random secret and use the exact same value in Velocity/Paper configs.
     'connector_secret' => 'REPLACE_WITH_A_RANDOM_64_HEX_CHARACTER_SECRET',
 
+    // Discord Developer Portal OAuth2 credentials. Keep the real values private.
+    'discord_oauth' => [
+        'client_id' => '',
+        'client_secret' => '',
+        'redirect_uri' => 'https://binercraft.ir/bapi/api/auth/discord/callback',
+    ],
+
     'admin_username' => 'hirad990',
     'admin_password' => 'SET_A_NEW_STRONG_ADMIN_PASSWORD',
 
