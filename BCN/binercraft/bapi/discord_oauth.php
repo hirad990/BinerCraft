@@ -62,6 +62,20 @@ function bc_discord_state_read(string $state): ?array {
     return $payload;
 }
 
+function bc_discord_state_cookie(string $value = '', bool $clear = false): void {
+    global $config;
+
+    $basePath = '/' . trim((string)($config['base_path'] ?? '/bapi'), '/');
+    $siteUrl = (string)($config['site_url'] ?? '');
+    setcookie('bc_discord_oauth_state', $clear ? '' : $value, [
+        'expires' => $clear ? time() - 3600 : time() + 600,
+        'path' => $basePath . '/api/auth/discord/callback',
+        'secure' => str_starts_with($siteUrl, 'https://'),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
 function bc_discord_redirect(string $route, array $query = []): void {
     global $config;
 
@@ -157,6 +171,7 @@ if ($method === 'GET' && $path === '/api/auth/discord') {
     }
 
     $state = bc_discord_state_create($statePayload);
+    bc_discord_state_cookie($state);
     $params = [
         'client_id' => $settings['client_id'],
         'redirect_uri' => $settings['redirect_uri'],
@@ -175,14 +190,24 @@ if ($method === 'GET' && $path === '/api/auth/discord') {
 /* Discord redirects here after consent. The OAuth code is exchanged server-side only. */
 if ($method === 'GET' && $path === '/api/auth/discord/callback') {
     $settings = bc_discord_settings();
-    $state = bc_discord_state_read((string)($_GET['state'] ?? ''));
+    $rawState = (string)($_GET['state'] ?? '');
+    $state = bc_discord_state_read($rawState);
     $mode = (string)($state['mode'] ?? 'login');
+    $stateCookie = (string)($_COOKIE['bc_discord_oauth_state'] ?? '');
 
-    if (!$settings['configured']) bc_discord_frontend_error($mode, 'config_missing');
+    if (!$settings['configured']) {
+        bc_discord_state_cookie('', true);
+        bc_discord_frontend_error($mode, 'config_missing');
+    }
+    if ($state === null || $stateCookie === '' || !hash_equals($stateCookie, $rawState)) {
+        bc_discord_state_cookie('', true);
+        bc_discord_frontend_error($mode, 'invalid_state');
+    }
+    bc_discord_state_cookie('', true);
+
     if (isset($_GET['error'])) {
         bc_discord_frontend_error($mode, 'cancelled');
     }
-    if ($state === null) bc_discord_frontend_error('login', 'invalid_state');
 
     $authorizationCode = trim((string)($_GET['code'] ?? ''));
     if ($authorizationCode === '' || strlen($authorizationCode) > 2048) {
