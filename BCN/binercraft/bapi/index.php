@@ -45,7 +45,7 @@ function db_defaults(array $db): array {
     $defaults = [
         'users' => [], 'products' => [], 'blogPosts' => [], 'blog' => [], 'cart' => [],
         'orders' => [], 'orderItems' => [], 'discounts' => [], 'tickets' => [],
-        'applications' => [], 'notifications' => [], 'transactions' => [],
+        'applications' => [], 'notifications' => [], 'transactions' => [], 'discordAuthCodes' => [],
         'minecraftLinks' => [], 'minecraftLinkCodes' => [], 'minecraftServers' => [], 'minecraftStats' => [], 'minecraftCommands' => [],
         'siteSettings' => [
             'siteName' => 'BinerCraft', 'supportEmail' => 'support@binercraft.ir',
@@ -247,7 +247,8 @@ register_shutdown_function(function () use (&$lock, &$dbDirty, &$pdo) {
 
 function safe_user(?array $user): ?array {
     if (!$user) return null;
-    unset($user['password'], $user['passwordHash']);
+    $user['discordLinked'] = trim((string)($user['discordId'] ?? '')) !== '';
+    unset($user['password'], $user['passwordHash'], $user['discordId']);
     return $user;
 }
 function user_index(string $identifier): ?int {
@@ -391,6 +392,7 @@ $b = body();
 $auth = null;
 
 require_once __DIR__ . '/extensions.php';
+require_once __DIR__ . '/discord_oauth.php';
 
 if ($method === 'GET' && in_array($path, ['/', '/health', '/api/health'], true)) {
     respond(['status' => 'ok', 'service' => 'BinerCraft PHP API', 'database' => $storageDriver, 'apiPrefix' => (string)$config['base_path'], 'timestamp' => now_iso()]);
