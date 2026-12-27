@@ -51,6 +51,7 @@ jobs:
           php -l BCN/binercraft/bapi/index.php
           php -l BCN/binercraft/bapi/extensions.php
           php -l BCN/binercraft/bapi/config.php
+          php -l BCN/binercraft/bapi/discord_oauth.php
           php -l BCN/binercraft/bapi/connector.php
           php BCN/binercraft/bapi/tests/connector-queue.test.php
 
